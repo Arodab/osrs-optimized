@@ -104,9 +104,13 @@ describe('method comparisons', () => {
     const [redBody] = crafting.filter(({ name }) => name === "Red d'hide bodies");
     const quotes = { 2507: { high: 2000, low: 1800 }, 2501: { high: 8500, low: 8000 } };
     expect(crafting.filter(({ name }) => name === redBody.name)).toHaveLength(1);
-    expect(evaluateMethod(redBody, 'craft', settings, quotes, plan).netPerXp).toBeCloseTo(1840 / 234);
+    const instant = evaluateMethod(redBody, 'craft', settings, quotes, plan);
+    expect(instant.crafting).toMatchObject({ purchaseGp: 6000, saleGp: 8000 });
+    expect(instant.netPerXp).toBeCloseTo(1840 / 234);
     const slow = { ...plan, trade: { buy: 'slow', sell: 'slow' } };
-    expect(evaluateMethod(redBody, 'craft', settings, quotes, slow, undefined, 8000).netPerXp).toBeCloseTo(2600 / 234);
+    const manual = evaluateMethod(redBody, 'craft', settings, quotes, slow, undefined, 8000);
+    expect(manual.crafting).toMatchObject({ purchaseGp: 5400, saleGp: 8000, netSaleGp: 8000 });
+    expect(manual.netPerXp).toBeCloseTo(2600 / 234);
     expect(evaluateMethod(redBody, 'craft', settings, quotes, slow, undefined, 0).netPerXp).toBeCloseTo(-5400 / 234);
   });
 
@@ -120,6 +124,29 @@ describe('method comparisons', () => {
     expect(Number.isFinite(low.netPerXp)).toBe(true);
     expect(zenyte.rate).toBe(540000);
     expect(methodAccess(zenyte, 88)).toBe('locked');
+  });
+
+  it('has prices for all built-in Crafting methods before a refresh', () => {
+    const crafting = catalog('craft', []);
+    expect(crafting.filter(({ group }) => group === 'gems')).toHaveLength(10);
+    for (const method of crafting) {
+      const result = evaluateMethod(method, 'craft', settings, null, plan);
+      expect(result.crafting.purchaseGp).toBeGreaterThan(0);
+      expect(result.crafting.saleGp).toBeGreaterThan(0);
+      expect(Number.isFinite(result.netPerXp)).toBe(true);
+    }
+  });
+
+  it('shows the full gem sell quote while GP/XP accounts for tax and crushing', () => {
+    const opal = catalog('craft', []).find(({ id }) => id === 'gem:Opal');
+    const quotes = { 1625: { high: 75, low: 65 }, 1609: { high: 220, low: 200 } };
+    const lowLevel = { ...plan, skillLevel: 1, trade: { buy: 'slow', sell: 'instant' } };
+    const result = evaluateMethod(opal, 'craft', settings, quotes, lowLevel);
+    const success = 129 / 256;
+    expect(result.crafting).toMatchObject({ purchaseGp: 65, saleGp: 200, netSaleGp: 196, wikiPriced: true });
+    expect(result.netPerXp).toBeCloseTo((196 * success - 65) / (15 * success + 3.8 * (1 - success)));
+    const partial = evaluateMethod(opal, 'craft', settings, { 1609: quotes[1609] }, lowLevel);
+    expect(partial.crafting).toMatchObject({ purchaseGp: 60, saleGp: 200, wikiPriced: false });
   });
 
   it('includes the four tree groups and recalculates protection with the selected option', () => {

@@ -324,6 +324,7 @@ export function mountSkilling(root, api, pricesUrl) {
   function planView(id, query, view) {
     const { settings, raw } = sheets[id];
     const prefs = prefsFor[id];
+    const isCrafting = id === 'craft';
     const builtIn = catalog(id, constructionMethods, prefs.protection);
     const praygility = builtIn.find((method) => method.magic);
     const allMethods = () => [...builtIn, ...prefs.custom];
@@ -333,8 +334,10 @@ export function mountSkilling(root, api, pricesUrl) {
       return Number.isFinite(rate) && rate > 0 ? rate : undefined;
     };
     const fields = [t('Current XP', 'XP atual'), t('XP goal', 'Meta de XP'), t('Alternative income (M GP/h)', 'Renda alternativa (M GP/h)')];
-    const groupOptions = id === 'cons' || id === 'farming'
-      ? Object.entries(id === 'cons' ? constructionGroups : treeGroups).map(([key, labels]) => [key, t(...labels)]) : [];
+    const groups = { cons: constructionGroups, farming: treeGroups, craft: {
+      gems: ['Gem cutting', 'Corte de gemas'], 1: ['Bodies and battlestaves', 'Armaduras e cajados'],
+    } }[id];
+    const groupOptions = Object.entries(groups ?? {}).map(([key, labels]) => [key, t(...labels)]);
     const segment = groupOptions.length ? `<select id="segment" aria-label="${t('Method group', 'Grupo de métodos')}">
       <option value="all">${t('All groups', 'Todos os grupos')}</option>
       ${groupOptions.map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select>` : '';
@@ -356,8 +359,8 @@ export function mountSkilling(root, api, pricesUrl) {
     </form>${praygility ? praygilityMarkup(t, prefs.agility, editableNumber.format) : ''}${protection}
     ${editorMarkup(t)}<div class="method-summary" id="metrics"></div>
     ${tableFrame(t('Method comparison', 'Comparação de métodos'), t('Filter methods', 'Filtrar métodos'), segment + topControls)}
-    ${id === 'craft' ? `<p class="amount-hint">${t('Gem cutting assumes 2,700 attempts per hour with a regular chisel. Semi-precious gems account for crushing at your Crafting level.',
-      'O corte usa 2.700 tentativas por hora com um cinzel comum. Gemas semipreciosas consideram a chance de quebrar no seu nível de Artesanato.')}</p>` : ''}
+    ${isCrafting ? `<p class="amount-hint">${t('Buy cost covers all materials for one attempt. Sell price is per finished item before GE tax. GP/XP includes applicable tax and the chance of crushing semi-precious gems at your level. Gem cutting assumes 2,700 attempts per hour with a regular chisel.',
+      'O custo de compra inclui todos os materiais para uma tentativa. O preço de venda é por item pronto, antes do imposto do Mercado Geral. O GP/XP inclui o imposto aplicável e a chance de quebrar gemas semipreciosas no seu nível. O corte usa 2.700 tentativas por hora com um cinzel comum.')}</p>` : ''}
     ${id === 'herblore' ? `<p class="amount-hint">${t('Super Combat uses one Torstol and one each of 4-dose Super attack, strength, and defence. It earns 150 XP and returns two empty vials per mix.',
       'Super Combat usa um Torstol e uma poção de 4 doses de cada tipo: Super attack, strength e defence. Cada mistura concede 150 XP e devolve dois frascos vazios.')}</p>` : ''}
     ${id === 'prayer' ? fossilMarkup(t, prefs, integer) : ''}
@@ -381,13 +384,15 @@ export function mountSkilling(root, api, pricesUrl) {
     if (xpFromHiscores !== undefined && (!view.inputs || view.applyPlayer)) inputs[0].value = editableNumber.format(xpFromHiscores);
     if (channel && view.channel) channel.value = view.channel;
     const inChannel = (group) => !channel || channel.value === 'all' || channel.value === String(group);
-    const labels = [t('Method', 'Método'), 'XP/h', t('Training (h)', 'Treino (h)'), t('GP time (h)', 'Tempo de GP (h)'),
-      t('Adjusted time (h)', 'Tempo ajustado (h)'), t('Net GP', 'Saldo (GP)')];
-    labels.push(t('Level req.', 'Nível exigido'), 'GP/XP');
+    const priceLabels = isCrafting ? [t('Buy cost (GP)', 'Custo de compra (GP)'), t('Sell price (GP)', 'Preço de venda (GP)'), 'GP/XP'] : [];
+    const labels = [t('Method', 'Método'), 'XP/h', ...priceLabels, t('Training (h)', 'Treino (h)'), t('GP time (h)', 'Tempo de GP (h)'),
+      t('Adjusted time (h)', 'Tempo ajustado (h)'), t('Net GP', 'Saldo (GP)'), t('Level req.', 'Nível exigido')];
+    if (!isCrafting) labels.push('GP/XP');
     if (id === 'farming') labels.push(t('Growth (h)', 'Crescimento (h)'), t('Protection (GP)', 'Proteção (GP)'), t('Survival', 'Sobrevivência'));
     const groupLabel = (group) => id === 'farming' && treeGroups[group] ? t(...treeGroups[group]) : '';
     let visibleIds = new Set();
-    const table = makeTable(labels, (row) => visibleIds.has(row.id), 4, { 1: -1, 5: -1, 7: -1 }, view.sort);
+    const table = makeTable(labels, (row) => visibleIds.has(row.id), 4 + priceLabels.length,
+      isCrafting ? { 1: -1, 3: -1, 4: -1, 8: -1 } : { 1: -1, 5: -1, 7: -1 }, view.sort);
     const save = () => { persist(); update(); };
     const updatePraygility = praygility ? attachPraygility({ section: root.querySelector('#praygility-controls'),
       agility: prefs.agility, language, t, format: editableNumber.format, formatRate: xpRate, onChange: save }) : null;
@@ -431,15 +436,24 @@ export function mountSkilling(root, api, pricesUrl) {
         + metric(t('Best net GP', 'Melhor saldo'), valid && remaining ? bestBalance : null, money(bestBalance?.balance ?? null));
       table(matches.map((method) => {
         const badge = valid && remaining && method === quickest ? ` <span class="tag">${t('Shortest time', 'Menor tempo')}</span>` : '';
-        const values = [method.name, method.rate, method.practice, method.gpHours, method.combined, method.balance];
+        const values = [method.name, method.rate];
         const originalPrice = marketQuotes && !method.wikiPriced && !method.custom ? `<sup class="quote-source" title="${t('Source price', 'Preço original')}">*</sup>` : '';
-        const cells = [`<span class="row-name">${escapeHtml(method.name)}${badge}</span>`, xpRate(method.rate),
-          valueText(method.practice, oneDecimal), valueText(method.gpHours, oneDecimal), valueText(method.combined, oneDecimal),
-          `<span class="${method.balance > 0 ? 'good' : method.balance < 0 ? 'warn' : ''}">${money(method.balance)}</span>${originalPrice}`];
-        values.push(method.level, method.netPerXp);
+        const cells = [`<span class="row-name">${escapeHtml(method.name)}${badge}</span>`, xpRate(method.rate)];
+        if (isCrafting) {
+          const { purchaseGp = null, saleGp = null } = method.crafting ?? {};
+          values.push(purchaseGp, saleGp, method.netPerXp);
+          cells.push(valueText(purchaseGp, decimal), valueText(saleGp, decimal), `${valueText(method.netPerXp, decimal)}${originalPrice}`);
+        }
+        values.push(method.practice, method.gpHours, method.combined, method.balance, method.level);
+        cells.push(valueText(method.practice, oneDecimal), valueText(method.gpHours, oneDecimal), valueText(method.combined, oneDecimal),
+          `<span class="${method.balance > 0 ? 'good' : method.balance < 0 ? 'warn' : ''}">${money(method.balance)}</span>${isCrafting ? '' : originalPrice}`);
         const lock = method.access === 'locked' ? t('Locked', 'Bloqueado')
           : method.access === 'unknown' ? t('Level unknown', 'Nível desconhecido') : '';
-        cells.push(`${integer.format(method.level)}${method.magic ? ` ${t('Magic', 'Magia')}` : ''}${lock ? ` <small>${lock}</small>` : ''}`, valueText(method.netPerXp, decimal));
+        cells.push(`${integer.format(method.level)}${method.magic ? ` ${t('Magic', 'Magia')}` : ''}${lock ? ` <small>${lock}</small>` : ''}`);
+        if (!isCrafting) {
+          values.push(method.netPerXp);
+          cells.push(valueText(method.netPerXp, decimal));
+        }
         if (id === 'farming') {
           const growth = method.tree ? method.tree.growthMinutes / 60 : null;
           const expected = method.treeEstimate;

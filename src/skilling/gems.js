@@ -1,5 +1,5 @@
 import snapshot from './market-snapshot.json' with { type: 'json' };
-import { afterTax, buyPrice, sellPrice } from './trade.js';
+import { productionPrices } from './trade.js';
 
 // Chisel cutting at 2,700 attempts/h. Semi-precious gems use the Wiki's 1–99 success curve.
 const gems = [
@@ -16,7 +16,7 @@ const gems = [
 ];
 
 export const cuttingMethods = gems.map(([name, level, input, output, xp, crush]) => ({
-  id: `gem:${name}`, name: `Cut ${name.toLowerCase()}`, level, gem: { input, output, xp, crush },
+  id: `gem:${name}`, name: `Cut ${name.toLowerCase()}`, group: 'gems', level, gem: { input, output, xp, crush },
 }));
 
 export function gemGrowth(method, skillLevel) {
@@ -30,14 +30,8 @@ export function gemGrowth(method, skillLevel) {
 export function evaluateGem(method, skillLevel, quotes, trade, customSale) {
   const { input, output } = method.gem;
   const growth = gemGrowth(method, skillLevel);
-  function values(source) {
-    const materials = buyPrice(source, input, trade);
-    const sale = customSale ?? sellPrice(source, output, trade);
-    if (materials === null || sale === null) return null;
-    return { materials, value: (customSale ?? afterTax(sale, output)) * growth.success };
-  }
-  const live = quotes && values(quotes);
-  const estimate = live ?? values(snapshot);
-  return { ...growth, wikiPriced: Boolean(live),
-    netPerXp: estimate ? (estimate.value - estimate.materials) / growth.expectedXp : null };
+  const prices = productionPrices(quotes, snapshot, { inputs: [[input, 1]], output, trade, customSale });
+  const { purchaseGp, netSaleGp } = prices;
+  const netPerXp = purchaseGp === null || netSaleGp === null ? null : (netSaleGp * growth.success - purchaseGp) / growth.expectedXp;
+  return { ...growth, ...prices, netPerXp };
 }

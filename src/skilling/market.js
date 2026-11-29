@@ -1,4 +1,4 @@
-import { afterTax, buyPrice, materialCost, sellPrice } from './trade.js';
+import { afterTax, buyPrice, materialCost, productionPrices, sellPrice } from './trade.js';
 import currentQuotes from './market-snapshot.json' with { type: 'json' };
 
 // Standard potion estimates use 3.15 doses per mix and the sheet's 9.92 GP amulet charge.
@@ -101,11 +101,10 @@ export default (() => {
     ...fossilSupplies.map(([id]) => id),
   ];
 
-  function recipeValue(quotes, { inputs, output, byproducts = [], fee = 0 }, trade, fixedValue) {
+  function recipeValue(quotes, { inputs, output, byproducts = [], fee = 0 }, trade) {
     const cost = materialCost(quotes, inputs, trade);
     if (cost === null) return null;
     const materials = cost + fee;
-    if (fixedValue !== undefined) return { materials, value: fixedValue };
     let value = 0;
     for (const [id, quantity] of output ? [output, ...byproducts] : byproducts) {
       const sale = sellPrice(quotes, id, trade);
@@ -115,7 +114,7 @@ export default (() => {
     return { materials, value };
   }
 
-  function balancePerXp(quotes, sheet, name, group, rate, trade, customSale) {
+  function balancePerXp(quotes, sheet, name, rate, trade) {
     if (!quotes) return null;
     if (sheet === 'rc') {
       if (!Object.hasOwn(runecraft, name)) return null;
@@ -126,8 +125,15 @@ export default (() => {
     const items = recipes[sheet];
     if (!items || !Object.hasOwn(items, name)) return null;
     const recipe = items[name];
-    const totals = recipeValue(quotes, recipe, trade, sheet === 'craft' && group === 1 ? customSale : undefined);
+    const totals = recipeValue(quotes, recipe, trade);
     return totals === null ? null : (totals.value - totals.materials) / recipe.xp;
+  }
+
+  function craftingPrices(quotes, name, trade, customSale) {
+    const { inputs, output: [output], xp } = crafting[name];
+    const prices = productionPrices(quotes, currentQuotes, { inputs, output, trade, customSale });
+    const { purchaseGp, netSaleGp } = prices;
+    return { ...prices, netPerXp: purchaseGp === null || netSaleGp === null ? null : (netSaleGp - purchaseGp) / xp };
   }
 
   function boatValue(quotes, group, tier, quantity, trade) {
@@ -154,5 +160,5 @@ export default (() => {
     return materialCost(quotes, fossilSupplies, trade) ?? 188;
   }
 
-  return { balancePerXp, boatValue, flip, fossilSupplyPair, itemIds };
+  return { balancePerXp, craftingPrices, boatValue, flip, fossilSupplyPair, itemIds };
 })();

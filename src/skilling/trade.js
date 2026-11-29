@@ -27,3 +27,12 @@ export function materialCost(quotes, ingredients, trade) {
   }
   return total;
 }
+
+export function productionPrices(quotes, fallback, { inputs, output, trade, customSale }) {
+  const liveBuy = materialCost(quotes, inputs, trade);
+  const liveSell = customSale ?? sellPrice(quotes, output, trade);
+  const purchaseGp = liveBuy ?? materialCost(fallback, inputs, trade);
+  const saleGp = liveSell ?? sellPrice(fallback, output, trade);
+  const netSaleGp = saleGp === null ? null : customSale ?? afterTax(saleGp, output);
+  return { purchaseGp, saleGp, netSaleGp, wikiPriced: liveBuy !== null && liveSell !== null };
+}
