@@ -66,12 +66,10 @@ export function evaluateMethod(method, skill, settings, quotes, plan, override, 
   const rate = skill === 'prayer' && method.magic && agility ? effectivePrayerRate(baselineRate, agility) : baselineRate;
   const ratio = remaining / (settings[1] - settings[0]);
   const practice = valid ? method.snapshot && rate === method.rate ? method.snapshot.training * ratio : remaining / rate : null;
-  const boatQuote = method.boat ? market.boatValue(quotes, method.group, method.tier, method.quantity, trade) : null;
-  const quote = method.boat
-    ? boatQuote && (boatQuote.value - boatQuote.materials) / method.xp
-    : method.custom || tree || crafting || herblore ? null : market.balancePerXp(quotes, skill, recipeName, method.rate, trade);
+  const prices = method.custom ? null : tree ?? crafting ?? herblore ?? (method.boat
+    ? market.boatPrices(quotes, method, trade) : market.methodPrices(quotes, skill, recipeName, method.rate, trade));
 
-  if (method.snapshot && quote === null && !crafting && !herblore) {
+  if (method.snapshot && !prices) {
     const { earn, total, cost, training } = method.snapshot;
     const gpRatio = settings[2] / gp;
     return { ...method, rate, practice, wikiPriced: false,
@@ -82,10 +80,10 @@ export function evaluateMethod(method, skill, settings, quotes, plan, override, 
     };
   }
 
-  const netPerXp = tree?.netPerXp ?? crafting?.netPerXp ?? herblore?.netPerXp ?? quote ?? method.balancePerXp ?? null;
+  const netPerXp = prices ? prices.netPerXp ?? null : method.balancePerXp ?? null;
   const balance = valid && netPerXp !== null ? netPerXp * remaining / 1000000 : null;
   const gpHours = balance === null ? null : -balance / gp;
-  return { ...method, rate, practice, balance, gpHours, netPerXp, treeEstimate: tree, crafting, wikiPriced: (tree ?? crafting ?? herblore)?.wikiPriced ?? (quote !== null),
+  return { ...method, rate, practice, balance, gpHours, netPerXp, treeEstimate: tree, crafting, prices, wikiPriced: prices?.wikiPriced ?? false,
     combined: practice === null || gpHours === null ? null : practice + gpHours,
   };
 }

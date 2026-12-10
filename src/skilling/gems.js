@@ -30,8 +30,7 @@ export function gemGrowth(method, skillLevel) {
 export function evaluateGem(method, skillLevel, quotes, trade, customSale) {
   const { input, output } = method.gem;
   const growth = gemGrowth(method, skillLevel);
-  const prices = productionPrices(quotes, snapshot, { inputs: [[input, 1]], output, trade, customSale });
-  const { purchaseGp, netSaleGp } = prices;
-  const netPerXp = purchaseGp === null || netSaleGp === null ? null : (netSaleGp * growth.success - purchaseGp) / growth.expectedXp;
+  const prices = productionPrices(quotes, snapshot, { inputs: [[input, 1]], output, trade, customSale, yieldPerAttempt: growth.success });
+  const netPerXp = prices.materials === null || prices.value === null ? null : (prices.value - prices.materials) / growth.expectedXp;
   return { ...growth, ...prices, netPerXp };
 }

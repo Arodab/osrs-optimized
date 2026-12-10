@@ -1,4 +1,5 @@
 import market from './market.js';
+import itemNames from './market-item-names.json';
 
 const tiers = [
   { name: ['Small', 'Pequeno'], xp: 500 },
@@ -90,11 +91,13 @@ export function attachFossils({ section, prefs, t, integer, decimal, escape, onS
     const creditedXp = Math.min(usedXp, remaining);
     const trips = Math.ceil(used / perTrip);
     const supplyPairs = Math.max(trips * 3, Math.ceil(used * .46));
-    const cost = supplyPairs * market.fossilSupplyPair(quotes, trade);
+    const prices = market.fossilSupplyPrices(quotes, trade);
+    const cost = supplyPairs * prices.materials;
+    const unitPrices = prices.buy.map(({ id, unitGp }) => `${itemNames[id]} ${integer.format(unitGp)} GP`).join(' · ');
     const minutes = trips * minutesPerTrip;
     const summary = t(
-      `${integer.format(creditedXp)} XP toward your goal · ${integer.format(used)} fossils · ${decimal.format(minutes)} min · ${integer.format(cost)} GP in supplies`,
-      `${integer.format(creditedXp)} XP para a meta · ${integer.format(used)} fósseis · ${decimal.format(minutes)} min · ${integer.format(cost)} GP em materiais`,
+      `${integer.format(creditedXp)} XP toward your goal · ${integer.format(used)} fossils · ${decimal.format(minutes)} min · ${integer.format(cost)} GP in supplies (${unitPrices})`,
+      `${integer.format(creditedXp)} XP para a meta · ${integer.format(used)} fósseis · ${decimal.format(minutes)} min · ${integer.format(cost)} GP em materiais (${unitPrices})`,
     );
     if (!alternative) {
       result.textContent = summary;

@@ -1,5 +1,5 @@
 import quotesSnapshot from './market-snapshot.json' with { type: 'json' };
-import { materialCost } from './trade.js';
+import { tradeBreakdown } from './trade.js';
 
 export const treeGroups = {
   tree: ['Regular trees', 'Árvores comuns'],
@@ -75,13 +75,10 @@ export function evaluateTree(tree, quotes, protection, trade) {
   const growth = treeGrowth(tree, protection);
   const mode = protectionModes[protection];
   const inputs = mode.item ? [[mode.item, 1]] : tree.payment;
-  const prices = [
-    tree.sapling ? [[tree.sapling, 1]] : [],
-    inputs,
-  ];
-  const live = quotes && prices.map((items) => materialCost(quotes, items, trade));
-  const wikiPriced = Boolean(live && live.every((cost) => cost !== null));
-  const [sapling, protectionCost] = wikiPriced ? live : prices.map((items) => materialCost(quotesSnapshot, items, trade));
-  const cost = sapling === null || protectionCost === null ? null : sapling + protectionCost + tree.removal * (growth.survival ?? 1);
-  return { ...growth, protectionCost, netPerXp: cost === null ? null : -cost / growth.xp, wikiPriced };
+  const planting = tree.sapling ? [[tree.sapling, 1], ...inputs] : inputs;
+  const prices = tradeBreakdown(quotes, quotesSnapshot, { inputs: planting, fee: tree.removal * (growth.survival ?? 1), trade });
+  const protectionLines = prices.buy.slice(tree.sapling ? 1 : 0);
+  const protectionCost = protectionLines.some(({ unitGp }) => unitGp === null) ? null
+    : protectionLines.reduce((sum, { quantity, unitGp }) => sum + quantity * unitGp, 0);
+  return { ...growth, ...prices, protectionCost, netPerXp: prices.materials === null ? null : -prices.materials / growth.xp };
 }

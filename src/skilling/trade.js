@@ -18,21 +18,23 @@ export function afterTax(amount, id) {
   return id === 3008 ? amount : amount - Math.min(Math.floor(amount / 50), 5000000);
 }
 
-export function materialCost(quotes, ingredients, trade) {
-  let total = 0;
-  for (const [id, quantity] of ingredients) {
-    const gp = buyPrice(quotes, id, trade);
-    if (gp === null) return null;
-    total += gp * quantity;
-  }
-  return total;
+export function productionPrices(quotes, fallback, { inputs, output, trade, customSale, yieldPerAttempt = 1 }) {
+  const prices = tradeBreakdown(quotes, fallback, { inputs, outputs: [[output, yieldPerAttempt]], trade, customSale });
+  const saleGp = prices.sell[0].unitGp;
+  return { ...prices, purchaseGp: prices.materials, saleGp,
+    netSaleGp: saleGp === null ? null : customSale ?? afterTax(saleGp, output) };
 }
 
-export function productionPrices(quotes, fallback, { inputs, output, trade, customSale }) {
-  const liveBuy = materialCost(quotes, inputs, trade);
-  const liveSell = customSale ?? sellPrice(quotes, output, trade);
-  const purchaseGp = liveBuy ?? materialCost(fallback, inputs, trade);
-  const saleGp = liveSell ?? sellPrice(fallback, output, trade);
-  const netSaleGp = saleGp === null ? null : customSale ?? afterTax(saleGp, output);
-  return { purchaseGp, saleGp, netSaleGp, wikiPriced: liveBuy !== null && liveSell !== null };
+export function tradeBreakdown(quotes, fallback, { inputs, outputs = [], fee = 0, trade, customSale }) {
+  const priced = (items, lookup, manual) => items.map(([id, quantity]) => {
+    const current = manual ?? lookup(quotes, id, trade);
+    return { id, quantity, unitGp: current ?? lookup(fallback, id, trade), fallback: current === null };
+  });
+  const buy = priced(inputs, buyPrice);
+  const sell = priced(outputs, sellPrice, customSale);
+  const sum = (lines, net = false) => lines.some(({ unitGp }) => unitGp === null) ? null
+    : lines.reduce((total, { id, quantity, unitGp }) => total + quantity * (net && customSale == null ? afterTax(unitGp, id) : unitGp), 0);
+  const cost = sum(buy);
+  return { buy, sell, fee, materials: cost === null ? null : cost + fee,
+    grossSale: sum(sell), value: sum(sell, true), wikiPriced: [...buy, ...sell].every((item) => !item.fallback) };
 }

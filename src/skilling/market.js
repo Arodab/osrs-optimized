@@ -1,4 +1,4 @@
-import { afterTax, buyPrice, materialCost, productionPrices, sellPrice } from './trade.js';
+import { afterTax, buyPrice, productionPrices, sellPrice, tradeBreakdown } from './trade.js';
 import currentQuotes from './market-snapshot.json' with { type: 'json' };
 
 export const defaultHerbloreGear = { amulet: true, goggles: false };
@@ -62,9 +62,9 @@ export default (() => {
     [31438, 31406, 1, 5, 31982, 32059],
   ];
   const construction = {
-    'oak door': { xp: 60, inputs: [[8778, 1]], fee: 60 * 1.04 },
-    'mahog tables': { xp: 140, inputs: [[8782, 1]], fee: 140 * .37 },
-    benches: { xp: 140, inputs: [[8782, 1]], fee: 140 * .37 },
+    'oak door': { xp: 600, inputs: [[8778, 10]], fee: 600 * 1.04 },
+    'mahog tables': { xp: 840, inputs: [[8782, 6]], fee: 840 * .37 },
+    benches: { xp: 840, inputs: [[8782, 6]], fee: 840 * .37 },
     'mahog homes': { xp: 385, inputs: [[8782, 1], [2353, .5 / 12.7]] },
   };
   const crafting = {
@@ -113,32 +113,25 @@ export default (() => {
     ...fossilSupplies.map(([id]) => id), chemistryAmulet,
   ];
 
-  function recipeValue(quotes, { inputs, output, byproducts = [], fee = 0 }, trade) {
-    const cost = materialCost(quotes, inputs, trade);
-    if (cost === null) return null;
-    const materials = cost + fee;
-    let value = 0;
-    for (const [id, quantity] of output ? [output, ...byproducts] : byproducts) {
-      const sale = sellPrice(quotes, id, trade);
-      if (sale === null) return null;
-      value += quantity * afterTax(sale, id);
-    }
-    return { materials, value };
+  function estimateRecipe(quotes, fallback, { xp, inputs, output, byproducts = [], fee }, trade) {
+    const outputs = output ? [output, ...byproducts] : byproducts;
+    const prices = tradeBreakdown(quotes, fallback, { inputs, outputs, fee, trade });
+    const { materials, value } = prices;
+    return { ...prices, netPerXp: materials === null || value === null ? null : (value - materials) / xp };
   }
 
-  function balancePerXp(quotes, sheet, name, rate, trade) {
-    if (!quotes) return null;
+  function methodPrices(quotes, sheet, name, rate, trade) {
     if (sheet === 'rc') {
       if (!Object.hasOwn(runecraft, name)) return null;
       const [id, quantity, basePrice, baseProfit] = runecraft[name];
-      const sale = sellPrice(quotes, id, trade);
-      return sale === null ? null : (baseProfit + quantity * (afterTax(sale, id) - basePrice)) / rate;
+      return estimateRecipe(quotes, currentQuotes, {
+        xp: rate, inputs: [], output: [id, quantity], fee: quantity * basePrice - baseProfit,
+      }, trade);
     }
     const items = recipes[sheet];
     if (!items || !Object.hasOwn(items, name)) return null;
     const recipe = items[name];
-    const totals = recipeValue(quotes, recipe, trade);
-    return totals === null ? null : (totals.value - totals.materials) / recipe.xp;
+    return estimateRecipe(quotes, currentQuotes, recipe, trade);
   }
 
   function craftingPrices(quotes, name, trade, customSale) {
@@ -156,24 +149,18 @@ export default (() => {
       : recipe.inputs;
     const [id, quantity] = recipe.output;
     const equipped = {
-      ...recipe, inputs,
+      ...recipe, inputs: amulet ? [...inputs, [chemistryAmulet, bonusDoseChance / 10]] : inputs,
       output: [id, amulet ? quantity + bonusDoseChance / 4 : quantity],
     };
-    const rechargeQuote = amulet ? buyPrice(quotes, chemistryAmulet, trade) : 0;
-    const live = quotes && recipeValue(quotes, equipped, trade);
-    const estimate = live ?? recipeValue(potionQuotes, equipped, trade);
-    const recharge = (rechargeQuote ?? buyPrice(potionQuotes, chemistryAmulet, trade)) * bonusDoseChance / 10;
-    return { netPerXp: estimate ? (estimate.value - estimate.materials - recharge) / recipe.xp : null,
-      wikiPriced: Boolean(live && rechargeQuote !== null) };
+    return estimateRecipe(quotes, potionQuotes, equipped, trade);
   }
 
-  function boatValue(quotes, group, tier, quantity, trade) {
-    if (!quotes) return null;
+  function boatPrices(quotes, { group, tier, quantity, xp }, trade) {
     const [plank, nails, planksUsed, nailsUsed, kit, hull] = wood[tier];
     const recipe = group === 'kits'
       ? { inputs: [[plank, planksUsed], [nails, nailsUsed], [1941, 5]], output: [kit, quantity] }
       : { inputs: [[plank, 5]], output: [hull, 1] };
-    return recipeValue(quotes, recipe, trade);
+    return estimateRecipe(quotes, currentQuotes, { ...recipe, xp }, trade);
   }
 
   function flip(quotes, name, trade) {
@@ -187,9 +174,9 @@ export default (() => {
     return [buy3, sell3, buy4, sell4, 3 * afterTax(sell4, four) - 4 * buy3];
   }
 
-  function fossilSupplyPair(quotes, trade) {
-    return materialCost(quotes, fossilSupplies, trade) ?? 188;
+  function fossilSupplyPrices(quotes, trade) {
+    return tradeBreakdown(quotes, currentQuotes, { inputs: fossilSupplies, trade });
   }
 
-  return { balancePerXp, craftingPrices, herbloreEstimate, boatValue, flip, fossilSupplyPair, itemIds };
+  return { methodPrices, craftingPrices, herbloreEstimate, boatPrices, flip, fossilSupplyPrices, itemIds };
 })();

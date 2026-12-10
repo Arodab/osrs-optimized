@@ -154,10 +154,9 @@
 .skilling-page .table-note { padding: .65rem 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; margin: 0; }
 .skilling-page .raw { margin-top: 1rem; }
 .skilling-page .raw summary { cursor: pointer; padding: .8rem 1rem; font-weight: 600; }
-.skilling-page .raw table { min-width: max-content; }
-.skilling-page .raw tbody th { color: var(--muted); font-weight: 400; }
-.skilling-page .method-source h3 { padding: .75rem 1rem .1rem; margin: 0; font: bold 1.15rem var(--heading); }
-.skilling-page .method-source .table-scroll + h3 { border-top: 1px solid var(--line); }
+.skilling-page .price-line { display: flex; justify-content: space-between; gap: .65rem; }
+.skilling-page .price-line + .price-line { margin-top: .23rem; }
+.skilling-page .price-fee { color: var(--muted); }
 .skilling-page .site-footer { display: flex; justify-content: space-between; gap: .7rem; border-top: 1px solid var(--line); margin: .5rem 0 0; padding: .85rem 0; font-size: .8rem; color: var(--muted); }
 .skilling-page dialog { width: min(34rem, calc(100vw - 2rem)); max-height: 82vh; padding: 1rem; color: var(--text); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .skilling-page dialog::backdrop { background: #10120dcc; }

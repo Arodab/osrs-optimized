@@ -75,6 +75,26 @@ describe('method comparisons', () => {
     expect(edited.balance).toBe(original.balance);
   });
 
+  it('uses the displayed per-plank price and servant fee to compute GP/XP for Construction', () => {
+    const door = catalog('cons', []).find(({ recipeName }) => recipeName === 'oak door');
+    const quotes = { 8778: { high: 500, low: 450 } };
+    const result = evaluateMethod(door, 'cons', settings, quotes, { ...plan, trade: { buy: 'slow', sell: 'instant' } });
+    expect(result.prices.buy).toEqual([{ id: 8778, quantity: 10, unitGp: 450, fallback: false }]);
+    expect(result.prices.sell).toEqual([]);
+    expect(result.prices.fee).toBe(624);
+    expect(result.netPerXp).toBeCloseTo(-(10 * 450 + 624) / 600);
+  });
+
+  it('prices a repair kit using per-item sale quotes, batch yield and tax', () => {
+    const [kits] = catalog('cons', [{ name: 'Repair kit', group: 'kits', tier: 0, quantity: 2, xp: 43.5, rate: 52200 }])
+      .filter(({ boat }) => boat);
+    const quotes = { 960: { high: 100 }, 4819: { high: 5 }, 1941: { high: 20 }, 31964: { low: 105 } };
+    const result = evaluateMethod(kits, 'cons', settings, quotes, plan);
+    expect(result.prices.buy.map(({ quantity, unitGp }) => [quantity, unitGp])).toEqual([[2, 100], [10, 5], [5, 20]]);
+    expect(result.prices.sell).toMatchObject([{ id: 31964, quantity: 2, unitGp: 105 }]);
+    expect(result.netPerXp).toBeCloseTo((2 * 103 - 350) / 43.5);
+  });
+
   it('uses a custom GP/XP value for net cost and adjusted time', () => {
     const method = { name: 'Custom', rate: 1000000, balancePerXp: -2, custom: true };
     const result = evaluateMethod(method, 'cons', settings, null, plan);
