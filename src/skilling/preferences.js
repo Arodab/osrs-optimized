@@ -29,7 +29,10 @@ export function skillPreferences(book, skill) {
       amulet: typeof saved.herbloreGear?.amulet === 'boolean' ? saved.herbloreGear.amulet : defaultHerbloreGear.amulet,
       goggles: typeof saved.herbloreGear?.goggles === 'boolean' ? saved.herbloreGear.goggles : defaultHerbloreGear.goggles,
     } } : {}),
-    ...(skill === 'farming' ? { protection: Object.hasOwn(protectionModes, saved.protection) ? saved.protection : 'payment' } : {}),
+    ...(skill === 'farming' ? {
+      protection: Object.hasOwn(protectionModes, saved.protection) ? saved.protection : 'payment',
+      bottomlessBucket: saved.bottomlessBucket === true,
+    } : {}),
     ...(skill === 'prayer' ? { agility: {
       combined: Number.isFinite(saved.agility?.combined) && saved.agility.combined >= 0 ? saved.agility.combined : defaultAgility.combined,
       alternative: Number.isFinite(saved.agility?.alternative) && saved.agility.alternative > 0 ? saved.agility.alternative : defaultAgility.alternative,

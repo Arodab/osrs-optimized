@@ -355,7 +355,11 @@ export function mountSkilling(root, api, pricesUrl) {
       <div class="planner-head"><h2>${t('Tree protection', 'Proteção das árvores')}</h2></div>
       <div class="protection-options" id="tree-protection" role="group" aria-label="${t('Tree protection method', 'Método de proteção das árvores')}">
         ${Object.entries(protectionModes).map(([key, mode]) => `<button type="button" class="ghost" data-protection="${key}" aria-pressed="${prefs.protection === key}">${t(...mode.name)}</button>`).join('')}
+        <label class="inline-check"><input id="bottomless-bucket" type="checkbox" aria-describedby="bucket-hint" ${prefs.bottomlessBucket ? 'checked' : ''}>
+          ${t('Bottomless compost bucket', 'Balde de composto sem fundo')}</label>
       </div>
+      <p class="amount-hint" id="bucket-hint">${t('Assumes you own the bucket. Each supercompost or ultracompost gives two uses.',
+        'A estimativa presume que você já tem o balde. Cada supercomposto ou ultracomposto rende dois usos.')}</p>
       <p class="amount-hint">${t('XP rates count active run time and exclude harvesting. Where survival is unknown, rates assume no losses. Untradeable supplies are excluded from GP costs.',
         'As taxas de XP contam o tempo ativo das rotas e excluem a colheita. Quando a sobrevivência é desconhecida, a estimativa desconsidera perdas. Materiais não negociáveis ficam fora dos custos.')}</p>
     </section>` : '';
@@ -426,7 +430,8 @@ export function mountSkilling(root, api, pricesUrl) {
       inputs.forEach((input, index) => input.setAttribute('aria-invalid', String(!validFields[index])));
       const remaining = Math.max(0, goal - current);
       const skillLevel = validFields[0] ? levelFromXp(current) : null;
-      const plan = { remaining, gp, valid, agility: prefs.agility, trade, protection: prefs.protection, skillLevel, herbloreGear: prefs.herbloreGear };
+      const plan = { remaining, gp, valid, agility: prefs.agility, trade, protection: prefs.protection,
+        bottomlessBucket: prefs.bottomlessBucket, skillLevel, herbloreGear: prefs.herbloreGear };
       const matches = allMethods().filter((method) => !visibility.isHidden(method.id))
         .map((method) => ({ ...evaluateMethod(method, id, settings, marketQuotes, plan, rateOverride(method), prefs.overrides[method.id]?.salePrice),
           access: methodAccess(method, skillLevel, prefs.agility?.magicLevel) }));
@@ -467,7 +472,7 @@ export function mountSkilling(root, api, pricesUrl) {
           const growth = method.tree ? method.tree.growthMinutes / 60 : null;
           const expected = method.treeEstimate;
           values.push(growth, expected?.protectionCost ?? null, expected?.survival ?? null);
-          cells.push(valueText(growth, oneDecimal), valueText(expected?.protectionCost ?? null, integer),
+          cells.push(valueText(growth, oneDecimal), valueText(expected?.protectionCost ?? null, decimal),
             valueText(expected?.survival == null ? null : 100 * expected.survival, oneDecimal, '%'));
         }
         return { id: method.id, values, cells, access: method.access };
@@ -522,6 +527,11 @@ export function mountSkilling(root, api, pricesUrl) {
       persist();
       render(false, readView());
       root.querySelector(`[data-protection="${key}"]`).focus();
+    });
+    root.querySelector('#bottomless-bucket')?.addEventListener('change', (event) => {
+      prefs.bottomlessBucket = event.currentTarget.checked;
+      persist();
+      update();
     });
     renderMarketView = update;
     update();

@@ -56,8 +56,8 @@ export function catalog(skill, boats, protection = 'payment') {
 }
 
 export function evaluateMethod(method, skill, settings, quotes, plan, override, customSale) {
-  const { remaining, gp, valid, agility, trade, skillLevel, herbloreGear, protection = 'payment' } = plan;
-  const tree = method.tree ? evaluateTree(method.tree, quotes, protection, trade) : null;
+  const { remaining, gp, valid, agility, trade, skillLevel, herbloreGear, protection = 'payment', bottomlessBucket } = plan;
+  const tree = method.tree ? evaluateTree(method.tree, quotes, protection, trade, bottomlessBucket) : null;
   const gem = method.gem ? evaluateGem(method, skillLevel, quotes, trade, customSale) : null;
   const recipeName = method.recipeName ?? method.name;
   const crafting = skill === 'craft' && !method.custom ? gem ?? market.craftingPrices(quotes, recipeName, trade, customSale) : null;

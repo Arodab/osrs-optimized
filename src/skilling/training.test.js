@@ -212,6 +212,24 @@ describe('method comparisons', () => {
     expect(estimate('ultra').survival).toBeCloseTo(.939);
     expect(estimate('ultra').protectionCost).toBe(100);
   });
+
+  it('halves only the compost cost when the bottomless bucket is enabled', () => {
+    const apple = catalog('farming', []).find(({ name }) => name === 'Apple');
+    const quotes = { 5496: { high: 10 }, 5986: { high: 8 }, 6034: { high: 51 }, 21483: { high: 101 } };
+    const estimate = (protection, bottomlessBucket) => evaluateMethod(apple, 'farming', settings, quotes,
+      { ...plan, protection, bottomlessBucket }).treeEstimate;
+    for (const mode of ['super', 'ultra']) {
+      const regular = estimate(mode, false);
+      const bottomless = estimate(mode, true);
+      expect(bottomless.protectionCost).toBe(regular.protectionCost / 2);
+      expect(bottomless.buy[1]).toMatchObject({ quantity: .5, unitGp: regular.protectionCost });
+      expect(bottomless.materials).toBeCloseTo(regular.materials - bottomless.protectionCost);
+      expect(bottomless.netPerXp).toBeCloseTo(regular.netPerXp + bottomless.protectionCost / regular.xp);
+      expect(bottomless.rate).toBe(regular.rate);
+      expect(bottomless.survival).toBe(regular.survival);
+    }
+    expect(estimate('payment', true)).toEqual(estimate('payment', false));
+  });
 });
 
 it('uses each trade side independently and applies the rounded GE seller tax with exemptions', () => {

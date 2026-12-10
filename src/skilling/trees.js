@@ -71,10 +71,10 @@ export function treeGrowth(tree, protection) {
   return { survival, xp, rate: xp * patchesPerRun[tree.group] * 24 };
 }
 
-export function evaluateTree(tree, quotes, protection, trade) {
+export function evaluateTree(tree, quotes, protection, trade, bottomlessBucket = false) {
   const growth = treeGrowth(tree, protection);
   const mode = protectionModes[protection];
-  const inputs = mode.item ? [[mode.item, 1]] : tree.payment;
+  const inputs = mode.item ? [[mode.item, bottomlessBucket ? .5 : 1]] : tree.payment;
   const planting = tree.sapling ? [[tree.sapling, 1], ...inputs] : inputs;
   const prices = tradeBreakdown(quotes, quotesSnapshot, { inputs: planting, fee: tree.removal * (growth.survival ?? 1), trade });
   const protectionLines = prices.buy.slice(tree.sapling ? 1 : 0);
