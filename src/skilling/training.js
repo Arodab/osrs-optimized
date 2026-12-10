@@ -1,5 +1,5 @@
 import sheets from './sheets.json';
-import market, { additionalPotions, additionalPotionQuotes } from './market.js';
+import market, { additionalPotions } from './market.js';
 import { effectivePrayerRate } from './praygility.js';
 import { evaluateTree, treeGrowth, trees } from './trees.js';
 import { cuttingMethods, evaluateGem, gemGrowth } from './gems.js';
@@ -47,20 +47,21 @@ export function catalog(skill, boats, protection = 'payment') {
   if (skill === 'herblore') {
     methods.push(...Object.entries(additionalPotions).map(([name, recipe]) => ({
       id: `${name === 'Super combat' ? '0' : 'recipe'}:${name}`, name: displayNames.herblore[name] ?? name,
-      recipeName: name, level: recipe.level, group: 0, recipeSnapshot: true,
+      recipeName: name, level: recipe.level, group: 0,
       rate: recipe.xp * (recipe.mixesPerHour ?? 2500),
-      balancePerXp: market.balancePerXp(additionalPotionQuotes, skill, name, 1),
+      balancePerXp: market.herbloreEstimate(null, name).netPerXp,
     })));
   }
   return methods;
 }
 
 export function evaluateMethod(method, skill, settings, quotes, plan, override, customSale) {
-  const { remaining, gp, valid, agility, trade, skillLevel, protection = 'payment' } = plan;
+  const { remaining, gp, valid, agility, trade, skillLevel, herbloreGear, protection = 'payment' } = plan;
   const tree = method.tree ? evaluateTree(method.tree, quotes, protection, trade) : null;
   const gem = method.gem ? evaluateGem(method, skillLevel, quotes, trade, customSale) : null;
   const recipeName = method.recipeName ?? method.name;
   const crafting = skill === 'craft' && !method.custom ? gem ?? market.craftingPrices(quotes, recipeName, trade, customSale) : null;
+  const herblore = skill === 'herblore' && !method.custom ? market.herbloreEstimate(quotes, recipeName, trade, herbloreGear) : null;
   const baselineRate = override ?? tree?.rate ?? gem?.rate ?? method.rate;
   const rate = skill === 'prayer' && method.magic && agility ? effectivePrayerRate(baselineRate, agility) : baselineRate;
   const ratio = remaining / (settings[1] - settings[0]);
@@ -68,9 +69,9 @@ export function evaluateMethod(method, skill, settings, quotes, plan, override, 
   const boatQuote = method.boat ? market.boatValue(quotes, method.group, method.tier, method.quantity, trade) : null;
   const quote = method.boat
     ? boatQuote && (boatQuote.value - boatQuote.materials) / method.xp
-    : method.custom || tree || crafting ? null : market.balancePerXp(quotes, skill, recipeName, method.rate, trade);
+    : method.custom || tree || crafting || herblore ? null : market.balancePerXp(quotes, skill, recipeName, method.rate, trade);
 
-  if (method.snapshot && quote === null && !crafting) {
+  if (method.snapshot && quote === null && !crafting && !herblore) {
     const { earn, total, cost, training } = method.snapshot;
     const gpRatio = settings[2] / gp;
     return { ...method, rate, practice, wikiPriced: false,
@@ -81,12 +82,10 @@ export function evaluateMethod(method, skill, settings, quotes, plan, override, 
     };
   }
 
-  const snapshot = method.recipeSnapshot
-    ? market.balancePerXp(additionalPotionQuotes, skill, recipeName, method.rate, trade) : null;
-  const netPerXp = tree?.netPerXp ?? crafting?.netPerXp ?? quote ?? snapshot ?? method.balancePerXp ?? null;
+  const netPerXp = tree?.netPerXp ?? crafting?.netPerXp ?? herblore?.netPerXp ?? quote ?? method.balancePerXp ?? null;
   const balance = valid && netPerXp !== null ? netPerXp * remaining / 1000000 : null;
   const gpHours = balance === null ? null : -balance / gp;
-  return { ...method, rate, practice, balance, gpHours, netPerXp, treeEstimate: tree, crafting, wikiPriced: (tree ?? crafting)?.wikiPriced ?? (quote !== null),
+  return { ...method, rate, practice, balance, gpHours, netPerXp, treeEstimate: tree, crafting, wikiPriced: (tree ?? crafting ?? herblore)?.wikiPriced ?? (quote !== null),
     combined: practice === null || gpHours === null ? null : practice + gpHours,
   };
 }

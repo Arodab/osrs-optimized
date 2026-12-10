@@ -23,14 +23,15 @@ export function attachMethodEditor({ form, methods, prefs, t, language, format, 
     feedback.textContent = text;
     feedback.classList.toggle('error', error);
   };
+  const optionLabel = (method) => {
+    const group = groupLabel(method.group);
+    const hidden = prefs.overrides[method.id]?.hidden ? ` · ${t('hidden', 'oculto')}` : '';
+    return `${method.name}${group ? ` · ${group}` : ''}${hidden}`;
+  };
 
   function populate(next) {
-    picker.innerHTML = `<option value="">${t('Choose a method', 'Escolha um método')}</option>` + methods().map((method) => {
-      const group = groupLabel(method.group);
-      const hidden = prefs.overrides[method.id]?.hidden ? ` · ${t('hidden', 'oculto')}` : '';
-      const label = `${method.name}${group ? ` · ${group}` : ''}${hidden}`;
-      return `<option value="${escape(method.id)}">${escape(label)}</option>`;
-    }).join('') + `<option value="new">${t('New custom method', 'Novo método personalizado')}</option>`;
+    picker.innerHTML = `<option value="">${t('Choose a method', 'Escolha um método')}</option>` + methods().map((method) =>
+      `<option value="${escape(method.id)}">${escape(optionLabel(method))}</option>`).join('') + `<option value="new">${t('New custom method', 'Novo método personalizado')}</option>`;
     picker.value = next ?? '';
     renderFields();
   }
@@ -120,4 +121,10 @@ export function attachMethodEditor({ form, methods, prefs, t, language, format, 
   });
 
   populate(selected);
+  return (id) => {
+    const option = Array.from(picker.options).find((entry) => entry.value === id);
+    const method = methods().find((entry) => entry.id === id);
+    if (option && method) option.textContent = optionLabel(method);
+    if (picker.value === id) form.elements.hidden.checked = prefs.overrides[id]?.hidden === true;
+  };
 }

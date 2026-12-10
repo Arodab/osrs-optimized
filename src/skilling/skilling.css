@@ -129,6 +129,12 @@
 .skilling-page .table-tools input { width: min(100%, 14rem); }
 .skilling-page .table-tools select { appearance: none; padding-right: 1.65rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 12px) 52%, calc(100% - 8px) 52%; background-size: 4px 4px; background-repeat: no-repeat; }
 .skilling-page .table-scroll { overflow-x: auto; }
+.skilling-page .table-hidden-rows { margin: 0 1rem .75rem; }
+.skilling-page .table-hidden-rows summary { color: var(--muted); cursor: pointer; font-size: .9rem; width: fit-content; }
+.skilling-page .table-hidden-rows ul { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem .9rem; padding: 0; margin: .6rem 0 0; }
+.skilling-page .table-hidden-rows li, .skilling-page .method-row-title { display: flex; gap: .65rem; align-items: center; }
+.skilling-page .method-row-title { justify-content: space-between; }
+.skilling-page .row-visibility { padding: .22rem .45rem; font-size: .78rem; }
 .skilling-page table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .skilling-page thead { background: #262626; color: var(--muted); }
 .skilling-page th, .skilling-page td { text-align: left; white-space: nowrap; padding: .66rem .9rem; border-bottom: 1px solid #373737; }

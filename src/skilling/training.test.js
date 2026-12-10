@@ -95,7 +95,38 @@ describe('method comparisons', () => {
     expect(potion.rate).toBe(315000);
     expect(methodAccess(potion, 89)).toBe('locked');
     expect(methodAccess(potion, 90)).toBe('unlocked');
-    expect(evaluateMethod(potion, 'herblore', settings, null, plan).netPerXp).toBeCloseTo(-530 / 150);
+    const quotes = { 2436: { high: 1427 }, 2440: { high: 3050 }, 2442: { high: 3342 }, 269: { high: 3497 },
+      12695: { low: 11000 }, 229: { low: 3 } };
+    expect(evaluateMethod(potion, 'herblore', settings, quotes, plan).netPerXp).toBeCloseTo(-530 / 150);
+    const goggles = { ...plan, herbloreGear: { amulet: true, goggles: true } };
+    expect(evaluateMethod(potion, 'herblore', settings, quotes, goggles).netPerXp).toBeCloseTo((-530 + 349.7) / 150);
+  });
+
+  it('applies the charged amulet and goggles independently before and after a price refresh', () => {
+    const potion = catalog('herblore', []).find(({ recipeName }) => recipeName === 'Prayer');
+    const quotes = { 99: { high: 5500 }, 231: { high: 1000 }, 2434: { low: 8000 }, 21163: { high: 1800 } };
+    const evaluate = (amulet, goggles, source = quotes) => evaluateMethod(potion, 'herblore', settings, source,
+      { ...plan, herbloreGear: { amulet, goggles } });
+    const unequipped = evaluate(false, false);
+    expect(unequipped.netPerXp).toBeCloseTo((7840 * .75 - 6500) / 87.5);
+    const withBoth = evaluate(true, true);
+    expect(withBoth.netPerXp).toBeCloseTo((7840 * .7875 - 6400 - 27) / 87.5);
+    expect(evaluate(false, true).netPerXp - unequipped.netPerXp).toBeCloseTo(100 / 87.5);
+    expect(evaluate(true, false).netPerXp - unequipped.netPerXp).toBeCloseTo((7840 * .0375 - 27) / 87.5);
+    expect(withBoth.rate).toBe(unequipped.rate);
+    for (const method of catalog('herblore', [])) {
+      const result = evaluateMethod(method, 'herblore', settings, null,
+        { ...plan, trade: { buy: 'slow', sell: 'slow' }, herbloreGear: { amulet: true, goggles: true } });
+      expect(Number.isFinite(result.netPerXp)).toBe(true);
+    }
+  });
+
+  it('applies the goggles to all four dose-scaled ingredients and skips unsupported secondaries', () => {
+    const methods = catalog('herblore', []);
+    const evaluate = (name, goggles) => evaluateMethod(methods.find(({ recipeName }) => recipeName === name), 'herblore',
+      settings, null, { ...plan, herbloreGear: { amulet: false, goggles } }).netPerXp;
+    expect(evaluate('Stamina', true) - evaluate('Stamina', false)).toBeCloseTo(4 * .1 * 271 / 102);
+    expect(evaluate('Arma brew', true)).toBe(evaluate('Arma brew', false));
   });
 
   it('keeps one row for each GE recipe and uses an untaxed manual sale price when supplied', () => {

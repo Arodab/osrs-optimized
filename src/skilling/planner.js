@@ -47,8 +47,8 @@ export function mountSkilling(root, api, pricesUrl) {
     xp: { name: ['XP Table', 'Tabela de XP'], icon: '▤', color: '#a6c9e9', description: ['Look up total XP and calculate the XP between two levels.', 'Consulte o XP acumulado e calcule o XP entre dois níveis.'] },
   };
   const training = ['cons', 'craft', 'farming', 'herblore', 'prayer', 'rc'];
-  const prefsFor = Object.fromEntries(training.map((id) => [id, skillPreferences(preferences, id)]));
   const reference = ['flipping', 'xp'];
+  const prefsFor = Object.fromEntries([...training, ...reference].map((id) => [id, skillPreferences(preferences, id)]));
   const constructionGroups = {
     sheet: ['Spreadsheet methods', 'Métodos da planilha'],
     kits: ['Repair kits', 'Kits de reparo'],
@@ -154,7 +154,7 @@ export function mountSkilling(root, api, pricesUrl) {
   function overview() {
     const card = (id) => {
       const section = sections[id];
-      const count = sheets[id].methods ? methodCount(id) : sheets[id].rows.length;
+      const count = training.includes(id) ? methodCount(id) : sheets[id].rows.filter(([key]) => !prefsFor[id].overrides[key]?.hidden).length;
       const label = { xp: t('levels', 'níveis'), flipping: t('potions', 'poções') }[id] ?? t('methods', 'métodos');
       return `<a class="skill-card" style="--accent:${section.color}" href="${routeFor(id)}">
         <div class="card-top">${icon(section)}<h3>${t(...section.name)}</h3></div>
@@ -224,9 +224,54 @@ export function mountSkilling(root, api, pricesUrl) {
       <div class="table-head"><h2>${title}</h2><div class="table-tools">
         ${extra}<input id="filter" type="search" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off">
       </div></div>
+      <details class="table-hidden-rows" id="hidden-rows" hidden><summary></summary><ul></ul></details>
       <div class="table-scroll" role="region" tabindex="0" aria-label="${title}"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
       <p class="table-note" id="table-note" aria-live="polite"></p>
     </section>`;
+  }
+
+  function rowVisibility(prefs, rows, onChange) {
+    const details = root.querySelector('#hidden-rows');
+    const summary = details.querySelector('summary');
+    const list = details.querySelector('ul');
+    const body = root.querySelector('#rows');
+    const filter = root.querySelector('#filter');
+    const isHidden = (id) => prefs.overrides[id]?.hidden === true;
+
+    function refresh() {
+      const hidden = rows().filter(({ id }) => isHidden(id));
+      details.hidden = !hidden.length;
+      summary.textContent = t(`Hidden rows (${hidden.length})`, `Linhas ocultas (${hidden.length})`);
+      list.innerHTML = hidden.map(({ id, name }) => `<li><span>${escapeHtml(name)}</span><button type="button" class="ghost row-visibility"
+        data-restore-row="${escapeHtml(id)}" aria-label="${escapeHtml(t(`Restore ${name}`, `Restaurar ${name}`))}">${t('Restore', 'Restaurar')}</button></li>`).join('');
+    }
+
+    function setHidden(id, hidden) {
+      prefs.overrides[id] = { ...prefs.overrides[id], hidden };
+      savePreferences(preferences);
+      refresh();
+      onChange(id);
+    }
+
+    body.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-hide-row]');
+      if (!button) return;
+      const index = Array.from(body.querySelectorAll('[data-hide-row]')).indexOf(button);
+      setHidden(button.dataset.hideRow, true);
+      const next = body.querySelectorAll('[data-hide-row]');
+      (next[index] ?? next[index - 1] ?? summary).focus();
+    });
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-restore-row]');
+      if (!button) return;
+      const id = button.dataset.restoreRow;
+      setHidden(id, false);
+      const restored = Array.from(body.querySelectorAll('[data-hide-row]')).find((control) => control.dataset.hideRow === id);
+      (restored ?? list.querySelector('button') ?? filter).focus();
+    });
+
+    refresh();
+    return { refresh, isHidden };
   }
 
   function makeTable(labels, filter, initialSort, defaultDirection, savedSort) {
@@ -247,7 +292,13 @@ export function mountSkilling(root, api, pricesUrl) {
         return direction * (typeof x === 'number' ? x - y : x.localeCompare(y, language));
       });
       body.innerHTML = visible.length
-        ? visible.map(({ cells, access }) => `<tr${access && access !== 'unlocked' ? ' class="method-locked"' : ''}>${cells.map((cell, index) => index ? `<td>${cell}</td>` : `<th scope="row">${cell}</th>`).join('')}</tr>`).join('')
+        ? visible.map(({ id, name, values, cells, access }) => {
+          const label = name ?? values[0];
+          return `<tr${access && access !== 'unlocked' ? ' class="method-locked"' : ''}><th scope="row"><div class="method-row-title">${cells[0]}
+            <button type="button" class="ghost row-visibility" data-hide-row="${escapeHtml(id)}"
+              aria-label="${escapeHtml(t(`Hide ${label}`, `Ocultar ${label}`))}">${t('Hide', 'Ocultar')}</button></div></th>
+            ${cells.slice(1).map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+        }).join('')
         : `<tr><td colspan="${labels.length}" class="notice">${t('No results match this filter.', 'Nenhum resultado para esse filtro.')}</td></tr>`;
       const total = `${visible.length} ${t('of', 'de')} ${rows.length} ${t('results', 'resultados')}`;
       note.textContent = message ? `${total} · ${message}` : total;
@@ -325,6 +376,7 @@ export function mountSkilling(root, api, pricesUrl) {
     const { settings, raw } = sheets[id];
     const prefs = prefsFor[id];
     const isCrafting = id === 'craft';
+    const gearOptions = { amulet: ["Alchemist's amulet", 'Amuleto do alquimista'], goggles: ['Prescription goggles', 'Óculos de grau'] };
     const builtIn = catalog(id, constructionMethods, prefs.protection);
     const praygility = builtIn.find((method) => method.magic);
     const allMethods = () => [...builtIn, ...prefs.custom];
@@ -349,6 +401,14 @@ export function mountSkilling(root, api, pricesUrl) {
       <p class="amount-hint">${t('XP rates count active run time and exclude harvesting. Where survival is unknown, rates assume no losses. Untradeable supplies are excluded from GP costs.',
         'As taxas de XP contam o tempo ativo das rotas e excluem a colheita. Quando a sobrevivência é desconhecida, a estimativa desconsidera perdas. Materiais não negociáveis ficam fora dos custos.')}</p>
     </section>` : '';
+    const herbloreEquipment = id === 'herblore' ? `<section class="box planner">
+      <div class="planner-head"><h2 id="herblore-gear-title">${t('Herblore equipment', 'Equipamento de Herbologia')}</h2></div>
+      <div class="protection-options" id="herblore-gear" role="group" aria-labelledby="herblore-gear-title">
+        ${Object.entries(gearOptions).map(([key, label]) => `<button type="button" class="ghost" data-herblore-gear="${key}" aria-pressed="${prefs.herbloreGear[key]}">${t(...label)}</button>`).join('')}
+      </div>
+      <p class="amount-hint">${t('The charged amulet gives a 15% chance of an extra dose and uses a charge when it triggers. Goggles save eligible secondary ingredients 10% of the time. Upgrades that start with a four-dose potion already produce four doses.',
+        'O amuleto carregado dá 15% de chance de uma dose extra e gasta uma carga quando ativado. Os óculos poupam ingredientes secundários compatíveis em 10% das misturas. Melhorias que partem de uma poção de quatro doses já produzem quatro doses.')}</p>
+    </section>` : '';
     const topControls = `<div class="top-control"><button class="ghost" id="top-methods" type="button" aria-pressed="${prefs.top}">${t('Show top', 'Ver melhores')}</button>
       <input id="top-count" type="number" min="1" max="999" step="1" value="${prefs.topCount}" aria-label="${t('Number of top methods', 'Número de melhores métodos')}"></div>`;
     main.innerHTML = `${heading(id)}${hiscoresForm(id)}<form class="planner box" id="planner" novalidate>
@@ -356,13 +416,13 @@ export function mountSkilling(root, api, pricesUrl) {
       <div class="fields">${fields.map((label, index) => `<label>${label}<input type="text" data-amount required autocomplete="off" value="${editableNumber.format(settings[index])}"></label>`).join('')}</div>
       <p class="amount-hint">${t('Use k or m, for example 2.5m XP or 750k GP/h.', 'Use k ou m, por exemplo 2,5m de XP ou 750k GP/h.')}</p>
       <p class="plan-status" id="plan-status" aria-live="polite"></p>
-    </form>${praygility ? praygilityMarkup(t, prefs.agility, editableNumber.format) : ''}${protection}
+    </form>${praygility ? praygilityMarkup(t, prefs.agility, editableNumber.format) : ''}${protection}${herbloreEquipment}
     ${editorMarkup(t)}<div class="method-summary" id="metrics"></div>
     ${tableFrame(t('Method comparison', 'Comparação de métodos'), t('Filter methods', 'Filtrar métodos'), segment + topControls)}
     ${isCrafting ? `<p class="amount-hint">${t('Buy cost covers all materials for one attempt. Sell price is per finished item before GE tax. GP/XP includes applicable tax and the chance of crushing semi-precious gems at your level. Gem cutting assumes 2,700 attempts per hour with a regular chisel.',
       'O custo de compra inclui todos os materiais para uma tentativa. O preço de venda é por item pronto, antes do imposto do Mercado Geral. O GP/XP inclui o imposto aplicável e a chance de quebrar gemas semipreciosas no seu nível. O corte usa 2.700 tentativas por hora com um cinzel comum.')}</p>` : ''}
-    ${id === 'herblore' ? `<p class="amount-hint">${t('Super Combat uses one Torstol and one each of 4-dose Super attack, strength, and defence. It earns 150 XP and returns two empty vials per mix.',
-      'Super Combat usa um Torstol e uma poção de 4 doses de cada tipo: Super attack, strength e defence. Cada mistura concede 150 XP e devolve dois frascos vazios.')}</p>` : ''}
+    ${id === 'herblore' ? `<p class="amount-hint">${t('Super combat earns 150 XP and returns two empty vials per mix. Prescription goggles can save the Torstol.',
+      'Cada mistura de Super combat concede 150 XP e devolve dois frascos vazios. Os óculos de grau podem poupar o Torstol.')}</p>` : ''}
     ${id === 'prayer' ? fossilMarkup(t, prefs, integer) : ''}
     ${id === 'cons' ? constructionSource() : ''}`;
     rawDisclosure(raw);
@@ -393,10 +453,11 @@ export function mountSkilling(root, api, pricesUrl) {
     let visibleIds = new Set();
     const table = makeTable(labels, (row) => visibleIds.has(row.id), 4 + priceLabels.length,
       isCrafting ? { 1: -1, 3: -1, 4: -1, 8: -1 } : { 1: -1, 5: -1, 7: -1 }, view.sort);
-    const save = () => { persist(); update(); };
+    const visibility = rowVisibility(prefs, allMethods, (methodId) => { refreshEditor(methodId); update(); });
+    const save = () => { persist(); visibility.refresh(); update(); };
     const updatePraygility = praygility ? attachPraygility({ section: root.querySelector('#praygility-controls'),
       agility: prefs.agility, language, t, format: editableNumber.format, formatRate: xpRate, onChange: save }) : null;
-    attachMethodEditor({ form: root.querySelector('#edit-method'), methods: allMethods, prefs, t, language,
+    const refreshEditor = attachMethodEditor({ form: root.querySelector('#edit-method'), methods: allMethods, prefs, t, language,
       format: (value) => editableNumber.format(value), escape: escapeHtml, groupLabel, onSave: save, selected: view.editor, skill: id });
     const updateFossils = id === 'prayer' ? attachFossils({ section: root.querySelector('#fossils'), prefs, t,
       integer, decimal: oneDecimal, escape: escapeHtml, onSave: persist, onChange: update }) : null;
@@ -409,8 +470,8 @@ export function mountSkilling(root, api, pricesUrl) {
       inputs.forEach((input, index) => input.setAttribute('aria-invalid', String(!validFields[index])));
       const remaining = Math.max(0, goal - current);
       const skillLevel = validFields[0] ? levelFromXp(current) : null;
-      const plan = { remaining, gp, valid, agility: prefs.agility, trade, protection: prefs.protection, skillLevel };
-      const matches = allMethods().filter((method) => !prefs.overrides[method.id]?.hidden)
+      const plan = { remaining, gp, valid, agility: prefs.agility, trade, protection: prefs.protection, skillLevel, herbloreGear: prefs.herbloreGear };
+      const matches = allMethods().filter((method) => !visibility.isHidden(method.id))
         .map((method) => ({ ...evaluateMethod(method, id, settings, marketQuotes, plan, rateOverride(method), prefs.overrides[method.id]?.salePrice),
           access: methodAccess(method, skillLevel, prefs.agility?.magicLevel) }));
       const query = normalize(filter.value);
@@ -498,6 +559,15 @@ export function mountSkilling(root, api, pricesUrl) {
       save();
     });
     topCount.addEventListener('blur', () => { topCount.value = prefs.topCount; });
+    root.querySelector('#herblore-gear')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-herblore-gear]');
+      if (!button) return;
+      const key = button.dataset.herbloreGear;
+      prefs.herbloreGear[key] = !prefs.herbloreGear[key];
+      button.setAttribute('aria-pressed', String(prefs.herbloreGear[key]));
+      persist();
+      update();
+    });
     root.querySelector('#tree-protection')?.addEventListener('click', (event) => {
       const key = event.target.closest('[data-protection]')?.dataset.protection;
       if (!Object.hasOwn(protectionModes, key) || prefs.protection === key) return;
@@ -548,13 +618,15 @@ export function mountSkilling(root, api, pricesUrl) {
         values.push(null);
         cells.push(t('None', 'Nenhum'));
       }
-      return { values, cells };
+      return { id: String(row[0]), name: isXP ? t(`Level ${row[0]}`, `Nível ${row[0]}`) : row[0], values, cells };
     });
     const note = isXP ? '' : usePrices
       ? t('One batch buys four 3-dose potions and sells three 4-dose potions after Grand Exchange tax.', 'Um lote compra quatro poções de 3 doses e vende três poções de 4 doses, descontando o imposto do Mercado Geral.')
       : t('The two quotes for each potion size follow the original sheet order.', 'As duas cotações de cada tamanho de poção seguem a ordem da exportação.');
-    filter.addEventListener('input', () => table(displayRows, note));
-    table(displayRows, note);
+    const visibility = rowVisibility(prefsFor[id], () => displayRows, updateRows);
+    function updateRows() { table(displayRows.filter(({ id }) => !visibility.isHidden(id)), note); }
+    filter.addEventListener('input', updateRows);
+    updateRows();
 
     if (isXP) {
       const form = root.querySelector('#level-calculator');
@@ -629,13 +701,13 @@ export function mountSkilling(root, api, pricesUrl) {
         ? [{ id, name: sectionName, context: t('Sheet', 'Aba') }] : [];
       if (query && id !== 'xp') {
         const prefs = prefsFor[id];
-        const names = prefs ? [...catalog(id, constructionMethods), ...prefs.custom]
+        const names = training.includes(id) ? [...catalog(id, constructionMethods), ...prefs.custom]
           .filter((method) => !prefs.overrides[method.id]?.hidden).map(({ name }) => name)
-          : sheets[id].rows.map(([name]) => name);
+          : sheets[id].rows.filter(([name]) => !prefs.overrides[name]?.hidden).map(([name]) => name);
         const matches = new Set(names);
         for (const name of matches) if (normalize(name).includes(query)) entries.push({ id, name, context: sectionName, query: name });
       }
-      if (id === 'xp' && level >= 1 && level <= 99) entries.push({ id, name: `${t('Level', 'Nível')} ${Number(level)}`, context: sectionName, query: String(Number(level)) });
+      if (id === 'xp' && level >= 1 && level <= 99 && !prefsFor.xp.overrides[Number(level)]?.hidden) entries.push({ id, name: `${t('Level', 'Nível')} ${Number(level)}`, context: sectionName, query: String(Number(level)) });
       return entries;
     });
     searchResults.innerHTML = results.length ? results.slice(0, 12).map((result) => `<button type="button" data-route="${escapeHtml(routeFor(result.id, result.query))}">

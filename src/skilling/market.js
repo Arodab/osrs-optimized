@@ -1,9 +1,12 @@
 import { afterTax, buyPrice, materialCost, productionPrices, sellPrice } from './trade.js';
 import currentQuotes from './market-snapshot.json' with { type: 'json' };
 
-// Standard potion estimates use 3.15 doses per mix and the sheet's 9.92 GP amulet charge.
-const potion = (xp, base, secondary, output, amulet = true) => ({
-  xp, inputs: [[base, 1], [secondary, 1]], output: [output, amulet ? .7875 : .75], fee: amulet ? 9.92 : 0,
+export const defaultHerbloreGear = { amulet: true, goggles: false };
+const chemistryAmulet = 21163;
+const bonusDoseChance = .15;
+const potion = (xp, base, secondary, output, gogglesEligible = true) => ({
+  xp, inputs: [[base, 1], [secondary, 1]], output: [output, .75], amuletEligible: true,
+  savedIngredient: gogglesEligible ? secondary : undefined,
 });
 
 export const additionalPotions = {
@@ -16,26 +19,35 @@ export const additionalPotions = {
   'Super strength': { level: 55, ...potion(125, 105, 225, 2440) },
   'Super defence': { level: 66, ...potion(150, 107, 239, 2442) },
   Antifire: { level: 69, ...potion(157.5, 2483, 241, 2452) },
-  Stamina: { level: 77, xp: 102, mixesPerHour: 2750, inputs: [[3016, 1], [12640, 4]], output: [12625, 1] },
-  'Super antifire': { level: 92, xp: 130, inputs: [[2452, 1], [21975, 1]], output: [21978, 1] },
+  Stamina: { level: 77, xp: 102, mixesPerHour: 2750, inputs: [[3016, 1], [12640, 4]], output: [12625, 1], savedIngredient: 12640 },
+  'Super antifire': { level: 92, xp: 130, inputs: [[2452, 1], [21975, 1]], output: [21978, 1], savedIngredient: 21975 },
   'Super combat': { level: 90, xp: 150, mixesPerHour: 2100, inputs: [[2436, 1], [2440, 1], [2442, 1], [269, 1]],
-    output: [12695, 1], byproducts: [[229, 2]] },
+    output: [12695, 1], savedIngredient: 269, byproducts: [[229, 2]] },
 };
 
-// Wiki GE snapshot from 2026-11-21. The refresh button replaces these estimates.
-export const additionalPotionQuotes = {
-  91: { high: 524 }, 221: { high: 5 }, 2428: { low: 9 },
-  95: { high: 404 }, 225: { high: 157 }, 113: { low: 106 },
-  97: { high: 424 }, 223: { high: 144 }, 2430: { low: 63 },
-  1975: { high: 49 }, 3008: { low: 113 },
-  101: { high: 1535 }, 2436: { low: 1450 },
-  103: { high: 1837 }, 2970: { high: 116 }, 3016: { high: 1618, low: 1610 },
-  105: { high: 2534 }, 2440: { low: 3066 },
-  107: { high: 2233 }, 239: { high: 815 }, 2442: { low: 3335 },
-  2483: { high: 1400 }, 241: { high: 70 }, 2452: { high: 645, low: 641 },
-  12640: { high: 403 }, 12625: { low: 2315 },
-  21975: { high: 20590 }, 21978: { low: 18357 },
+// Potion quotes from the site's Dec 9, 2026 shared snapshot, plus the Wiki guide
+// price for recharging until the first shared snapshot includes the amulet.
+const potionQuotes = {
   ...currentQuotes,
+  91: { high: 483, low: 480 }, 221: { high: 4, low: 3 }, 2428: { high: 14, low: 12 },
+  95: { high: 469, low: 467 }, 225: { high: 197, low: 192 }, 113: { high: 113, low: 100 },
+  97: { high: 539, low: 520 }, 223: { high: 144, low: 141 }, 2430: { high: 32, low: 30 },
+  1975: { high: 47, low: 54 }, 3008: { high: 139, low: 112 }, 101: { high: 1558, low: 1521 },
+  2436: { high: 1694, low: 1691 }, 103: { high: 2129, low: 2118 }, 2970: { high: 138, low: 136 },
+  3016: { high: 2470, low: 2452 }, 105: { high: 2489, low: 2400 }, 2440: { high: 2847, low: 2835 },
+  107: { high: 2294, low: 2249 }, 239: { high: 728, low: 707 }, 2442: { high: 3165, low: 3160 },
+  2483: { high: 1590, low: 1538 }, 241: { high: 66, low: 61 }, 2452: { high: 735, low: 699 },
+  12640: { high: 271, low: 260 }, 12625: { high: 2749, low: 2646 }, 21975: { high: 19995, low: 19665 },
+  21978: { high: 19200, low: 18500 }, 3004: { high: 6850, low: 6843 }, 3024: { high: 8549, low: 8348 },
+  109: { high: 1597, low: 1567 }, 245: { high: 998, low: 990 }, 2444: { high: 2178, low: 2118 },
+  3002: { high: 2161, low: 2127 }, 6693: { high: 3449, low: 3427 }, 6685: { high: 5484, low: 5337 },
+  31668: { high: 3158, low: 3153 }, 31710: { high: 1194, low: 1190 }, 31650: { high: 1369, low: 1322 },
+  11994: { high: 125, low: 112 }, 22209: { high: 18007, low: 17962 }, 27272: { high: 1980, low: 1895 },
+  27202: { high: 2049, low: 2000 }, 3138: { high: 46, low: 44 }, 3040: { high: 112, low: 111 },
+  99: { high: 5324, low: 5323 }, 231: { high: 806, low: 805 }, 2434: { high: 8048, low: 7889 },
+  30100: { high: 8706, low: 8343 }, 29993: { high: 33442, low: 32543 }, 30125: { high: 50000, low: 49000 },
+  30137: { high: 40000, low: 39300 },
+  [chemistryAmulet]: { high: 1649, low: 1649 },
 };
 
 export default (() => {
@@ -76,7 +88,7 @@ export default (() => {
     Ranging: potion(162.5, 109, 245, 2444),
     'Sara brew': potion(180, 3002, 6693, 6685),
     'Arma brew': potion(205, 31668, 31710, 31650, false),
-    'Ext. Super antifire': { xp: 160, inputs: [[21978, 1], [11994, 4]], output: [22209, 1] },
+    'Ext. Super antifire': { xp: 160, inputs: [[21978, 1], [11994, 4]], output: [22209, 1], savedIngredient: 11994 },
     Remedy: potion(200, 109, 27272, 27202),
     Magic: potion(172.5, 2483, 3138, 3040),
     Prayer: potion(87.5, 99, 231, 2434),
@@ -98,7 +110,7 @@ export default (() => {
       [...inputs, ...(output ? [output] : []), ...byproducts].map(([id]) => id))),
     ...wood.flatMap(([plank, nails, , , kit, hull]) => [plank, nails, kit, hull]), 1941,
     ...Object.values(runecraft).map(([id]) => id), ...Object.values(flipping).flat(),
-    ...fossilSupplies.map(([id]) => id),
+    ...fossilSupplies.map(([id]) => id), chemistryAmulet,
   ];
 
   function recipeValue(quotes, { inputs, output, byproducts = [], fee = 0 }, trade) {
@@ -136,6 +148,25 @@ export default (() => {
     return { ...prices, netPerXp: purchaseGp === null || netSaleGp === null ? null : (netSaleGp - purchaseGp) / xp };
   }
 
+  function herbloreEstimate(quotes, name, trade, gear = defaultHerbloreGear) {
+    const recipe = herblore[name];
+    const amulet = gear.amulet && recipe.amuletEligible;
+    const inputs = gear.goggles && recipe.savedIngredient
+      ? recipe.inputs.map(([id, amount]) => [id, id === recipe.savedIngredient ? amount * .9 : amount])
+      : recipe.inputs;
+    const [id, quantity] = recipe.output;
+    const equipped = {
+      ...recipe, inputs,
+      output: [id, amulet ? quantity + bonusDoseChance / 4 : quantity],
+    };
+    const rechargeQuote = amulet ? buyPrice(quotes, chemistryAmulet, trade) : 0;
+    const live = quotes && recipeValue(quotes, equipped, trade);
+    const estimate = live ?? recipeValue(potionQuotes, equipped, trade);
+    const recharge = (rechargeQuote ?? buyPrice(potionQuotes, chemistryAmulet, trade)) * bonusDoseChance / 10;
+    return { netPerXp: estimate ? (estimate.value - estimate.materials - recharge) / recipe.xp : null,
+      wikiPriced: Boolean(live && rechargeQuote !== null) };
+  }
+
   function boatValue(quotes, group, tier, quantity, trade) {
     if (!quotes) return null;
     const [plank, nails, planksUsed, nailsUsed, kit, hull] = wood[tier];
@@ -160,5 +191,5 @@ export default (() => {
     return materialCost(quotes, fossilSupplies, trade) ?? 188;
   }
 
-  return { balancePerXp, craftingPrices, boatValue, flip, fossilSupplyPair, itemIds };
+  return { balancePerXp, craftingPrices, herbloreEstimate, boatValue, flip, fossilSupplyPair, itemIds };
 })();
