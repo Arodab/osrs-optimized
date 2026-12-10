@@ -1,8 +1,14 @@
 import { defaultAgility } from './praygility.js';
 import { protectionModes } from './trees.js';
 import { defaultHerbloreGear } from './market.js';
+import { isAlternativeIncome } from './amounts.js';
 
 const storageKey = 'skilling-methods.preferences.v1';
+export const defaultAlternativeIncome = 1.3;
+
+export function alternativeIncome(book) {
+  return isAlternativeIncome(book.alternativeIncome) ? book.alternativeIncome : defaultAlternativeIncome;
+}
 
 export function loadPreferences() {
   try {

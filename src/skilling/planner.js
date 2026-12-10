@@ -1,8 +1,8 @@
 import sheets from './sheets.json';
 import market from './market.js';
-import { readAmount } from './amounts.js';
+import { isAlternativeIncome, readAmount } from './amounts.js';
 import { catalog, evaluateMethod, levelFromXp, maxXp, methodAccess } from './training.js';
-import { loadPreferences, savePreferences, skillPreferences } from './preferences.js';
+import { alternativeIncome, loadPreferences, savePreferences, skillPreferences } from './preferences.js';
 import { attachMethodEditor, editorMarkup } from './method-editor.js';
 import { attachFossils, fossilMarkup } from './fossils.js';
 import { attachPraygility, praygilityMarkup } from './praygility-controls.js';
@@ -26,6 +26,7 @@ export function mountSkilling(root, api, pricesUrl) {
   let priceStatus = 'idle';
   let nextPriceCheck = 0;
   let renderMarketView = () => {};
+  let disconnectTableScroll = () => {};
   let playerName = '';
   let playerProfile = null;
   let playerStatus = 'idle';
@@ -207,9 +208,33 @@ export function mountSkilling(root, api, pricesUrl) {
         ${extra}<input id="filter" type="search" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off">
       </div></div>
       <details class="table-hidden-rows" id="hidden-rows" hidden><summary></summary><ul></ul></details>
-      <div class="table-scroll" role="region" tabindex="0" aria-label="${title}"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
+      <label class="table-pan" hidden>${t('Scroll table sideways', 'Rolar tabela para os lados')}
+        <input type="range" min="0" value="0" aria-controls="comparison-scroll">
+      </label>
+      <div class="table-scroll" id="comparison-scroll" role="region" tabindex="0" aria-label="${title}"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
       <p class="table-note" id="table-note" aria-live="polite"></p>
     </section>`;
+  }
+
+  function connectTableScroll(offset) {
+    const scroll = root.querySelector('#comparison-scroll');
+    const control = root.querySelector('.table-pan');
+    const slider = control.querySelector('input');
+    const syncPosition = () => { slider.value = Math.round(scroll.scrollLeft); };
+    function syncWidth() {
+      const overflow = scroll.scrollWidth - scroll.clientWidth;
+      control.hidden = overflow <= 1;
+      slider.max = Math.max(0, overflow);
+      syncPosition();
+    }
+    slider.addEventListener('input', () => { scroll.scrollLeft = slider.valueAsNumber; });
+    scroll.addEventListener('scroll', syncPosition, { passive: true });
+    const observer = new ResizeObserver(syncWidth);
+    observer.observe(scroll);
+    observer.observe(scroll.querySelector('table'));
+    disconnectTableScroll = () => observer.disconnect();
+    scroll.scrollLeft = offset ?? 0;
+    syncWidth();
   }
 
   function rowVisibility(prefs, rows, onChange) {
@@ -332,6 +357,7 @@ export function mountSkilling(root, api, pricesUrl) {
 
   function planView(id, query, view) {
     const { settings } = sheets[id];
+    const fieldValues = [settings[0], settings[1], alternativeIncome(preferences)];
     const prefs = prefsFor[id];
     const isCrafting = id === 'craft';
     const gearOptions = { amulet: ["Alchemist's amulet", 'Amuleto do alquimista'], goggles: ['Prescription goggles', 'Óculos de grau'] };
@@ -374,9 +400,10 @@ export function mountSkilling(root, api, pricesUrl) {
     const topControls = `<div class="top-control"><button class="ghost" id="top-methods" type="button" aria-pressed="${prefs.top}">${t('Show top', 'Ver melhores')}</button>
       <input id="top-count" type="number" min="1" max="999" step="1" value="${prefs.topCount}" aria-label="${t('Number of top methods', 'Número de melhores métodos')}"></div>`;
     main.innerHTML = `${heading(id)}${hiscoresForm(id)}<form class="planner box" id="planner" novalidate>
-      <div class="planner-head"><h2>${t('XP planner', 'Planejador de XP')}</h2><button class="ghost" type="reset">${t('Restore defaults', 'Restaurar valores')}</button></div>
-      <div class="fields">${fields.map((label, index) => `<label>${label}<input type="text" data-amount required autocomplete="off" value="${editableNumber.format(settings[index])}"></label>`).join('')}</div>
-      <p class="amount-hint">${t('Use k or m, for example 2.5m XP or 750k GP/h.', 'Use k ou m, por exemplo 2,5m de XP ou 750k GP/h.')}</p>
+      <div class="planner-head"><h2>${t('XP planner', 'Planejador de XP')}</h2><button class="ghost" type="reset">${t('Reset XP', 'Restaurar XP')}</button></div>
+      <div class="fields">${fields.map((label, index) => `<label>${label}<input type="text" data-amount required autocomplete="off" value="${editableNumber.format(fieldValues[index])}"></label>`).join('')}</div>
+      <p class="amount-hint">${t('Alternative income is shared across skills. Use k or m, e.g. 2.5m XP or 750k GP/h.',
+        'A renda alternativa é compartilhada entre habilidades. Use k ou m, por exemplo 2,5m de XP ou 750k GP/h.')}</p>
       <p class="plan-status" id="plan-status" aria-live="polite"></p>
     </form>${praygility ? praygilityMarkup(t, prefs.agility, editableNumber.format) : ''}${protection}${herbloreEquipment}
     ${editorMarkup(t)}<div class="method-summary" id="metrics"></div>
@@ -406,13 +433,13 @@ export function mountSkilling(root, api, pricesUrl) {
     if (xpFromHiscores !== undefined && (!view.inputs || view.applyPlayer)) inputs[0].value = editableNumber.format(xpFromHiscores);
     if (channel && view.channel) channel.value = view.channel;
     const inChannel = (group) => !channel || channel.value === 'all' || channel.value === String(group);
-    const labels = [t('Method', 'Método'), t('Buy at (GP each)', 'Comprar por (GP por item)'), t('Sell at (GP each)', 'Vender por (GP por item)'),
-      'GP/XP', 'XP/h', t('Training (h)', 'Treino (h)'), t('GP time (h)', 'Tempo de GP (h)'),
-      t('Adjusted time (h)', 'Tempo ajustado (h)'), t('Net GP', 'Saldo (GP)'), t('Level req.', 'Nível exigido')];
+    const labels = [t('Method', 'Método'), 'GP/XP', 'XP/h', t('Adjusted (h)', 'Ajustado (h)'),
+      t('Buy (GP each)', 'Comprar (GP por item)'), t('Sell (GP each)', 'Vender (GP por item)'),
+      t('Training (h)', 'Treino (h)'), t('GP time (h)', 'Tempo de GP (h)'), t('Net GP', 'Saldo (GP)'), t('Level req.', 'Nível exigido')];
     if (id === 'farming') labels.push(t('Growth (h)', 'Crescimento (h)'), t('Protection (GP)', 'Proteção (GP)'), t('Survival', 'Sobrevivência'));
     const groupLabel = (group) => id === 'farming' && treeGroups[group] ? t(...treeGroups[group]) : '';
     let visibleIds = new Set();
-    const table = makeTable(labels, (row) => visibleIds.has(row.id), 7, { 2: -1, 3: -1, 4: -1, 8: -1 }, view.sort);
+    const table = makeTable(labels, (row) => visibleIds.has(row.id), 3, { 1: -1, 2: -1, 5: -1, 8: -1 }, view.sort);
     const visibility = rowVisibility(prefs, allMethods, (methodId) => { refreshEditor(methodId); update(); });
     const save = () => { persist(); visibility.refresh(); update(); };
     const updatePraygility = praygility ? attachPraygility({ section: root.querySelector('#praygility-controls'),
@@ -425,7 +452,7 @@ export function mountSkilling(root, api, pricesUrl) {
     function update() {
       const [current, goal, gp] = inputs.map((input, index) => plannerAmount(input.value, index));
       const isXp = (xp) => Number.isInteger(xp) && xp >= 0 && xp <= maxXp;
-      const validFields = [isXp(current), isXp(goal), Number.isFinite(gp) && gp >= .001 && gp <= 100000];
+      const validFields = [isXp(current), isXp(goal), isAlternativeIncome(gp)];
       const valid = validFields.every(Boolean);
       inputs.forEach((input, index) => input.setAttribute('aria-invalid', String(!validFields[index])));
       const remaining = Math.max(0, goal - current);
@@ -458,12 +485,12 @@ export function mountSkilling(root, api, pricesUrl) {
         + metric(t('Best net GP', 'Melhor saldo'), valid && remaining ? bestBalance : null, money(bestBalance?.balance ?? null));
       table(matches.map((method) => {
         const badge = valid && remaining && method === quickest ? ` <span class="tag">${t('Shortest time', 'Menor tempo')}</span>` : '';
-        const values = [method.name, method.prices?.materials ?? null, method.prices?.grossSale ?? null, method.netPerXp, method.rate,
-          method.practice, method.gpHours, method.combined, method.balance, method.level];
+        const values = [method.name, method.netPerXp, method.rate, method.combined,
+          method.prices?.materials ?? null, method.prices?.grossSale ?? null, method.practice, method.gpHours, method.balance, method.level];
         const priceFallback = marketQuotes && method.prices && !method.wikiPriced ? `<sup class="quote-source" title="${t('Uses a saved quote', 'Usa cotação salva')}">*</sup>` : '';
-        const cells = [`<span class="row-name">${escapeHtml(method.name)}${badge}</span>`, ...tradeCells(method, id),
-          `${valueText(method.netPerXp, decimal)}${priceFallback}`, xpRate(method.rate),
-          valueText(method.practice, oneDecimal), valueText(method.gpHours, oneDecimal), valueText(method.combined, oneDecimal),
+        const cells = [`<span class="row-name">${escapeHtml(method.name)}${badge}</span>`,
+          `${valueText(method.netPerXp, decimal)}${priceFallback}`, xpRate(method.rate), valueText(method.combined, oneDecimal),
+          ...tradeCells(method, id), valueText(method.practice, oneDecimal), valueText(method.gpHours, oneDecimal),
           `<span class="${method.balance > 0 ? 'good' : method.balance < 0 ? 'warn' : ''}">${money(method.balance)}</span>`];
         const lock = method.access === 'locked' ? t('Locked', 'Bloqueado')
           : method.access === 'unknown' ? t('Level unknown', 'Nível desconhecido') : '';
@@ -484,7 +511,14 @@ export function mountSkilling(root, api, pricesUrl) {
       if (updatePraygility) updatePraygility(rateOverride(praygility) ?? praygility.rate);
     }
     form.addEventListener('submit', (event) => event.preventDefault());
-    form.addEventListener('input', () => {
+    form.addEventListener('input', (event) => {
+      if (event.target === inputs[2]) {
+        const gp = plannerAmount(inputs[2].value, 2);
+        if (isAlternativeIncome(gp) && gp !== alternativeIncome(preferences)) {
+          preferences.alternativeIncome = gp;
+          persist();
+        }
+      }
       for (const input of inputs.slice(0, 2)) {
         if (plannerAmount(input.value, 0) === maxXp) input.value = editableNumber.format(maxXp);
       }
@@ -495,7 +529,7 @@ export function mountSkilling(root, api, pricesUrl) {
     }));
     form.addEventListener('reset', (event) => {
       event.preventDefault();
-      inputs.forEach((input) => { input.value = input.defaultValue; });
+      inputs.slice(0, 2).forEach((input) => { input.value = input.defaultValue; });
       update();
     });
     filter.addEventListener('input', update);
@@ -623,12 +657,17 @@ export function mountSkilling(root, api, pricesUrl) {
   function render(focus = false, view = {}) {
     const [id, query] = currentRoute();
     renderMarketView = () => {};
+    disconnectTableScroll();
+    disconnectTableScroll = () => {};
     renderChrome();
     renderNavigation(id);
     document.title = id === 'inicio' ? 'Skilling Methods · OSRS Optimized' : `${t(...sections[id].name)} · OSRS Optimized`;
     if (id === 'inicio') overview();
-    else if (training.includes(id)) planView(id, query, view);
-    else referenceView(id, query, view);
+    else {
+      if (training.includes(id)) planView(id, query, view);
+      else referenceView(id, query, view);
+      connectTableScroll(view.scrollLeft);
+    }
     if (priceStatus === 'idle' && (training.includes(id) || id === 'flipping')) updatePrices();
     for (const id of view.openDetails ?? []) {
       const details = document.getElementById(id);
@@ -675,6 +714,7 @@ export function mountSkilling(root, api, pricesUrl) {
     const inputs = Array.from(main.querySelectorAll('#planner input, #level-calculator input'), (input) => input.value);
     return {
       inputs: inputs.length ? inputs : undefined,
+      scrollLeft: main.querySelector('#comparison-scroll')?.scrollLeft,
       editor: main.querySelector('#edit-method select')?.value,
       filter: main.querySelector('#filter')?.value,
       channel: main.querySelector('#segment')?.value,
@@ -799,5 +839,5 @@ export function mountSkilling(root, api, pricesUrl) {
   });
   on(window, 'hashchange', () => render(true));
   render();
-  return () => events.abort();
+  return () => { disconnectTableScroll(); events.abort(); };
 }

@@ -1,5 +1,7 @@
 import { maxXp } from './training.js';
 
+export const isAlternativeIncome = (value) => Number.isFinite(value) && value >= .001 && value <= 100000;
+
 function readDecimal(value, portuguese, fractional) {
   const parts = value.split(portuguese ? ',' : '.');
   const [whole, fraction] = parts;

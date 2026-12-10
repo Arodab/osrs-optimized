@@ -91,7 +91,6 @@
 .skilling-page .trade-options { flex-basis: 100%; gap: .45rem 1rem; padding-bottom: .2rem; color: var(--muted); }
 .skilling-page .trade-group > span { font-size: .85rem; }
 .skilling-page .trade-group button[aria-pressed="true"], .skilling-page .protection-options button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
-.skilling-page .method-locked { opacity: .58; }
 .skilling-page .method-locked th, .skilling-page .method-locked td, .skilling-page .method-locked td span { color: var(--muted); }
 .skilling-page .method-locked td small { display: block; font-size: .77rem; }
 .skilling-page .plan-status strong { color: var(--gold); }
@@ -106,12 +105,12 @@
 .skilling-page .metric span { display: block; font-size: .87rem; color: var(--muted); }
 .skilling-page .metric strong { display: block; margin: .1rem 0; overflow-wrap: anywhere; }
 .skilling-page .metric small { color: var(--accent, var(--gold)); font: .83rem var(--mono); }
-.skilling-page .table-head { padding: .85rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
-.skilling-page .table-head h2 { font-size: 1.35rem; margin: 0; }
-.skilling-page .table-tools { display: flex; align-items: center; gap: .55rem; }
+.skilling-page .table-head { padding: .65rem .75rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem .75rem; }
+.skilling-page .table-head h2 { font-size: 1.25rem; margin: 0; }
+.skilling-page .table-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .skilling-page .top-control { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .skilling-page .top-control button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
-.skilling-page .table-tools .top-control input { width: 4.25rem; }
+.skilling-page .table-tools .top-control input { width: 3.5rem; }
 .skilling-page .method-editor { margin: 0 0 1rem; }
 .skilling-page .editor-form { padding: 0 1rem .8rem; }
 .skilling-page .editor-select, .skilling-page .editor-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
@@ -126,36 +125,45 @@
 .skilling-page .fossil-decision label { max-width: 25rem; }
 .skilling-page .fossil-decision p { margin: .3rem 0 0; color: var(--muted); }
 .skilling-page .fossils .table-note a { text-decoration: underline; }
-.skilling-page .table-tools input { width: min(100%, 14rem); }
+.skilling-page .table-tools input[type="search"] { width: auto; flex: 1 1 9rem; max-width: 12rem; }
 .skilling-page .table-tools select { appearance: none; padding-right: 1.65rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 12px) 52%, calc(100% - 8px) 52%; background-size: 4px 4px; background-repeat: no-repeat; }
+.skilling-page .table-tools select { width: auto; max-width: 100%; }
+.skilling-page .table-pan { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .65rem; margin: 0; padding: .18rem .75rem; border-top: 1px solid var(--line); font-size: .8rem; }
+.skilling-page .table-pan[hidden] { display: none; }
+.skilling-page .table-pan input { padding: 0; margin: 0; min-height: 1.35rem; accent-color: var(--gold); cursor: ew-resize; }
 .skilling-page .table-scroll { overflow-x: auto; }
+.skilling-page #comparison-scroll thead th:first-child,
+.skilling-page #comparison-scroll tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+.skilling-page #comparison-scroll thead th:first-child { background: var(--panel-2); }
+.skilling-page #comparison-scroll tbody tr:nth-child(even) th[scope="row"] { background: #191919; }
+.skilling-page #comparison-scroll tbody tr:hover th[scope="row"] { background: #252525; }
 .skilling-page .table-hidden-rows { margin: 0 1rem .75rem; }
 .skilling-page .table-hidden-rows summary { color: var(--muted); cursor: pointer; font-size: .9rem; width: fit-content; }
 .skilling-page .table-hidden-rows ul { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem .9rem; padding: 0; margin: .6rem 0 0; }
 .skilling-page .table-hidden-rows li, .skilling-page .method-row-title { display: flex; gap: .65rem; align-items: center; }
-.skilling-page .method-row-title { justify-content: space-between; }
+.skilling-page .method-row-title { justify-content: space-between; flex-wrap: wrap; gap: .16rem .45rem; max-width: 13rem; white-space: normal; }
 .skilling-page .row-visibility { padding: .22rem .45rem; font-size: .78rem; }
 .skilling-page table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .skilling-page thead { background: #262626; color: var(--muted); }
-.skilling-page th, .skilling-page td { text-align: left; white-space: nowrap; padding: .66rem .9rem; border-bottom: 1px solid #373737; }
+.skilling-page th, .skilling-page td { text-align: left; white-space: nowrap; padding: .38rem .55rem; line-height: 1.25; border-bottom: 1px solid #373737; }
 .skilling-page td:not(:first-child) { font-variant-numeric: tabular-nums; }
 .skilling-page tbody tr:nth-child(even) { background: #191919; }
 .skilling-page tbody tr:hover { background: #252525; }
 .skilling-page tbody tr:last-child td, .skilling-page tbody tr:last-child th { border-bottom: 0; }
 .skilling-page .sortable { padding: 0; }
-.skilling-page .sortable button { display: block; width: 100%; text-align: left; padding: .66rem .9rem; color: inherit; background: transparent; border: 0; font-weight: 600; }
+.skilling-page .sortable button { display: block; width: 100%; text-align: left; padding: .44rem .55rem; color: inherit; background: transparent; border: 0; font-weight: 600; }
 .skilling-page .sortable button:hover, .skilling-page .sortable[aria-sort] { color: var(--gold); }
 .skilling-page .sort-mark { margin-left: .3rem; font-size: .8em; }
 .skilling-page .row-name { font-weight: 600; }
 .skilling-page .row-name small { display: block; color: var(--muted); font-size: .77rem; font-weight: 400; }
 .skilling-page .good { color: var(--green); }
 .skilling-page .warn { color: var(--danger); }
-.skilling-page .tag { font: .76rem var(--mono); background: #333727; color: #cfe4ae; border-radius: 5px; padding: .16rem .32rem; margin-left: .44rem; }
+.skilling-page .tag { display: inline-block; white-space: nowrap; font: .7rem var(--mono); background: #333727; color: #cfe4ae; border-radius: 5px; padding: .1rem .25rem; margin-left: .3rem; }
 .skilling-page .table-note { padding: .65rem 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; margin: 0; }
 .skilling-page .raw { margin-top: 1rem; }
 .skilling-page .raw summary { cursor: pointer; padding: .8rem 1rem; font-weight: 600; }
-.skilling-page .price-line { display: flex; justify-content: space-between; gap: .65rem; }
-.skilling-page .price-line + .price-line { margin-top: .23rem; }
+.skilling-page .price-line { display: flex; justify-content: space-between; gap: .45rem; }
+.skilling-page .price-line + .price-line { margin-top: .12rem; }
 .skilling-page .price-fee { color: var(--muted); }
 .skilling-page .site-footer { display: flex; justify-content: space-between; gap: .7rem; border-top: 1px solid var(--line); margin: .5rem 0 0; padding: .85rem 0; font-size: .8rem; color: var(--muted); }
 .skilling-page dialog { width: min(34rem, calc(100vw - 2rem)); max-height: 82vh; padding: 1rem; color: var(--text); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -173,7 +181,7 @@
   .skilling-page .hero-art { right: 5%; }
 }
 @media (max-width: 750px) {
-  .skilling-page .table-tools { flex-wrap: wrap; }
+  .skilling-page .method-row-title { max-width: 10rem; }
   .skilling-page .nav-link { min-height: 34px; padding: .2rem .42rem; white-space: nowrap; }
   .skilling-page .skilling-topbar { height: 49px; }
   .skilling-page .hero { min-height: 222px; }
@@ -195,6 +203,7 @@
   .skilling-page .fields, .skilling-page .method-summary { grid-template-columns: 1fr; gap: .45rem; }
   .skilling-page .planner, .skilling-page .table-head { padding: .75rem; }
   .skilling-page .table-head { align-items: stretch; flex-direction: column; }
-  .skilling-page .table-tools input, .skilling-page .table-tools select { width: 100%; }
+  .skilling-page .method-row-title { max-width: 7.5rem; }
+  .skilling-page .method-row-title .tag { margin-left: 0; }
   .skilling-page .site-footer { flex-wrap: wrap; }
 }

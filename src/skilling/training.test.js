@@ -4,6 +4,7 @@ import { catalog, evaluateMethod, maxXp, methodAccess } from './training.js';
 import { defaultAgility } from './praygility.js';
 import { afterTax, buyPrice, sellPrice } from './trade.js';
 import { parseSnapshot, selectQuotes } from './quote-snapshot.js';
+import { alternativeIncome, skillPreferences } from './preferences.js';
 
 it('retains only requested items and usable quotes in a timestamped snapshot', () => {
   const fetchedAt = '2026-11-22T03:43:00.000Z';
@@ -30,6 +31,16 @@ describe('planner amounts', () => {
     expect(readAmount('2,5', 'pt-BR', 'income')).toBe(2.5);
     expect(readAmount('-3,25', 'pt-BR', 'signed')).toBe(-3.25);
     expect(readAmount('+2.5', 'en', 'signed')).toBe(2.5);
+  });
+
+  it('uses a shared income while keeping individual skill preferences', () => {
+    const book = { farming: { bottomlessBucket: true } };
+    expect(alternativeIncome(book)).toBe(1.3);
+    book.alternativeIncome = readAmount('750k', 'en', 'income');
+    expect(skillPreferences(book, 'farming').bottomlessBucket).toBe(true);
+    skillPreferences(book, 'herblore');
+    expect(alternativeIncome(book)).toBe(.75);
+    expect(alternativeIncome({ alternativeIncome: 0 })).toBe(1.3);
   });
 });
 
