@@ -134,7 +134,7 @@ export const SKILLS: SkillDefinition[] = [
     wikiIcon: 'https://oldschool.runescape.wiki/images/Agility_icon.png',
     methods: [
       { id: 'agi-temple', name: 'Temple EHP (Hallowed Sepulchre F5)', xpPerHour: 100_000, gpPerXp: 12.0 },
-      { id: 'agi-ardy', name: 'Ardougne Rooftop', xpPerHour: 65_000, gpPerXp: 4.5 },
+      { id: 'agi-ardy', name: 'Ardougne Rooftop', xpPerHour: 70_000, gpPerXp: 4.5 },
       { id: 'agi-rellekka', name: 'Rellekka / Pollnivneach', xpPerHour: 54_000, gpPerXp: 3.0 },
       { id: 'agi-brimhaven', name: 'Brimhaven Agility Arena', xpPerHour: 68_000, gpPerXp: 0 },
     ],
@@ -204,7 +204,7 @@ export const SKILLS: SkillDefinition[] = [
     methods: [
       { id: 'slay-temple', name: 'Temple EHP (Efficient Duradel)', xpPerHour: 105_800, gpPerXp: -3.0 },
       { id: 'slay-balanced', name: 'Balanced Slayer + Bosses', xpPerHour: 45_000, gpPerXp: 18.0 },
-      { id: 'slay-afk', name: 'AFK Melee Slayer', xpPerHour: 32_000, gpPerXp: 8.0 },
+      { id: 'slay-afk', name: 'AFK Slayer', xpPerHour: 75_000, gpPerXp: 8.0 },
     ],
   },
   {
@@ -230,7 +230,7 @@ export const SKILLS: SkillDefinition[] = [
     wikiIcon: 'https://oldschool.runescape.wiki/images/Mining_icon.png',
     methods: [
       { id: 'min-temple', name: 'Temple EHP (3-Tick Granite)', xpPerHour: 125_500, gpPerXp: 0 },
-      { id: 'min-vm', name: 'Volcanic Mine', xpPerHour: 90_000, gpPerXp: 1.5 },
+      { id: 'min-vm', name: 'Volcanic Mine', xpPerHour: 95_000, gpPerXp: 1.5 },
       { id: 'min-mlm', name: 'Motherlode Mine (AFK)', xpPerHour: 48_000, gpPerXp: 4.5 },
       { id: 'min-stars', name: 'Shooting Stars (Super AFK)', xpPerHour: 28_000, gpPerXp: 3.0 },
     ],
@@ -286,7 +286,13 @@ export const SKILLS: SkillDefinition[] = [
     methods: [
       { id: 'fm-temple', name: 'Temple EHP (Firebwan / Redwood)', xpPerHour: 794_566, gpPerXp: -1.4 },
       { id: 'fm-redwood', name: 'Redwood Logs (Line Firemaking)', xpPerHour: 500_000, gpPerXp: -1.4 },
-      { id: 'fm-wt', name: 'Wintertodt', xpPerHour: 290_000, gpPerXp: 1.2 },
+      {
+        id: 'fm-wt',
+        name: 'Wintertodt (+WC XP)',
+        xpPerHour: 330_000,
+        gpPerXp: 1.2,
+        bonusSkill: { skillId: 'woodcutting', xpPerHour: 28_000 },
+      },
     ],
   },
   {

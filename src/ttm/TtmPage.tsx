@@ -1009,7 +1009,20 @@ export default function TtmPage() {
                   ) : row.maxRate.zeroTime ? (
                     <span className="ttm-cyan">0-time</span>
                   ) : (
-                    formatHours(row.hoursToMax)
+                    <span
+                      title={
+                        row.bonusXpToMax && row.bonusXpToMax > 0
+                          ? `Includes -${formatCompactXp(row.bonusXpToMax)} bonus XP (e.g. Wintertodt)`
+                          : undefined
+                      }
+                    >
+                      {formatHours(row.hoursToMax)}
+                      {row.bonusXpToMax && row.bonusXpToMax > 0 ? (
+                        <span className="ttm-cyan" style={{ fontSize: '0.68rem', marginLeft: 4 }}>
+                          (-{formatCompactXp(row.bonusXpToMax)})
+                        </span>
+                      ) : null}
+                    </span>
                   )}
                 </td>
 
@@ -1023,7 +1036,20 @@ export default function TtmPage() {
                   ) : row.hoursTo200m === 0 && row.maxRate.zeroTime && row.post99Rate.zeroTime ? (
                     <span className="ttm-cyan">0-time</span>
                   ) : (
-                    formatHours(row.hoursTo200m)
+                    <span
+                      title={
+                        row.bonusXpTo200m && row.bonusXpTo200m > 0
+                          ? `Includes -${formatCompactXp(row.bonusXpTo200m)} bonus XP (e.g. Wintertodt)`
+                          : undefined
+                      }
+                    >
+                      {formatHours(row.hoursTo200m)}
+                      {row.bonusXpTo200m && row.bonusXpTo200m > 0 ? (
+                        <span className="ttm-cyan" style={{ fontSize: '0.68rem', marginLeft: 4 }}>
+                          (-{formatCompactXp(row.bonusXpTo200m)})
+                        </span>
+                      ) : null}
+                    </span>
                   )}
                 </td>
 

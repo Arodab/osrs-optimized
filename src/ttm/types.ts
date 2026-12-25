@@ -30,6 +30,10 @@ export interface SkillMethodPreset {
   xpPerHour: number;
   gpPerXp: number;
   zeroTime?: boolean;
+  bonusSkill?: {
+    skillId: SkillId;
+    xpPerHour: number;
+  };
 }
 
 export interface SkillDefinition {
@@ -71,6 +75,8 @@ export interface SkillCalculation {
   hoursTo200m: number;
   gpTo200m: number;
   is200m: boolean;
+  bonusXpToMax?: number;
+  bonusXpTo200m?: number;
   maxRate: SkillRateConfig;
   post99Rate: SkillRateConfig;
 }
