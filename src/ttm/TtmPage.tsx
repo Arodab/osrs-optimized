@@ -1012,7 +1012,7 @@ export default function TtmPage() {
                     <span
                       title={
                         row.bonusXpToMax && row.bonusXpToMax > 0
-                          ? `Includes -${formatCompactXp(row.bonusXpToMax)} bonus XP (e.g. Wintertodt)`
+                          ? `Includes -${formatCompactXp(row.bonusXpToMax)} bonus XP from other skills`
                           : undefined
                       }
                     >
@@ -1039,7 +1039,7 @@ export default function TtmPage() {
                     <span
                       title={
                         row.bonusXpTo200m && row.bonusXpTo200m > 0
-                          ? `Includes -${formatCompactXp(row.bonusXpTo200m)} bonus XP (e.g. Wintertodt)`
+                          ? `Includes -${formatCompactXp(row.bonusXpTo200m)} bonus XP from other skills`
                           : undefined
                       }
                     >

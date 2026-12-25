@@ -218,6 +218,7 @@ export const SKILLS: SkillDefinition[] = [
       { id: 'hunt-temple', name: 'Temple EHP (Drift Net / Black Chins)', xpPerHour: 367_131, gpPerXp: 4.5 },
       { id: 'hunt-black-chin', name: 'Black Chinchompas (Tick Manip)', xpPerHour: 230_000, gpPerXp: 9.0 },
       { id: 'hunt-herbiboar', name: 'Herbiboar', xpPerHour: 155_000, gpPerXp: 3.5 },
+      { id: 'hunt-stymphike', name: 'Stymphike', xpPerHour: 140_000, gpPerXp: 0 },
       { id: 'hunt-birdhouse', name: 'Birdhouse Runs (0-time)', xpPerHour: 40_000, gpPerXp: 12.0, zeroTime: true },
     ],
   },
@@ -259,6 +260,13 @@ export const SKILLS: SkillDefinition[] = [
     methods: [
       { id: 'fish-temple', name: 'Temple EHP (2t Tuna/Swordfish)', xpPerHour: 135_000, gpPerXp: 0 },
       { id: 'fish-3t-barb', name: '3-Tick Barbarian Fishing', xpPerHour: 105_000, gpPerXp: 0 },
+      {
+        id: 'fish-5t-barb',
+        name: '5-Tick Barbarian Fishing (+Agility XP)',
+        xpPerHour: 60_000,
+        gpPerXp: 0,
+        bonusSkill: { skillId: 'agility', xpPerHour: 5_500 },
+      },
       { id: 'fish-tempoross', name: 'Tempoross', xpPerHour: 75_000, gpPerXp: 2.0 },
       { id: 'fish-karambwan', name: 'Karambwans (AFK Profit)', xpPerHour: 42_000, gpPerXp: 6.5 },
     ],
