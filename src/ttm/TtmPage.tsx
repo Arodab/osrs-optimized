@@ -1,9 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { calculateAllSkills } from './calculator';
 import { fetchPlayerHiscores } from './hiscores';
+import {
+  fetchSkillingQuotes,
+  getSkillingMethodOptions,
+  type SkillingMethodOption,
+  type SkillingQuotes,
+} from './skillingBridge';
 import { createDefaultSkillStates, SKILLS } from './skills';
 import './ttm.css';
-import type { HiscoreMode, SkillCalculation, SkillDefinition, SkillId, SkillRateConfig, SkillUserState } from './types';
+import type {
+  HiscoreMode,
+  SkillCalculation,
+  SkillDefinition,
+  SkillId,
+  SkillRateConfig,
+  SkillUserState,
+} from './types';
 import {
   formatCompactXp,
   formatGp,
@@ -15,6 +28,7 @@ import {
 } from './xp';
 
 const STORAGE_KEY = 'osrs-optimized-ttm-v1';
+const PROFILES_KEY = 'osrs-optimized-ttm-profiles-v1';
 
 interface PersistedState {
   rsn: string;
@@ -22,7 +36,16 @@ interface PersistedState {
   includeSailing: boolean;
   separatePost99: boolean;
   hoursPerDay: number;
+  tradeSpeed: 'instant' | 'slow';
   skills: Record<SkillId, SkillUserState>;
+}
+
+interface RateProfile {
+  id: string;
+  name: string;
+  includeSailing: boolean;
+  separatePost99: boolean;
+  rates: Record<SkillId, { maxRate: SkillRateConfig; post99Rate: SkillRateConfig }>;
 }
 
 type SortKey = 'default' | 'xp' | 'xpRate' | 'gpPerXp' | 'ttm' | 'gpMax' | 'tt200m' | 'gp200m';
@@ -51,6 +74,7 @@ function loadInitialState(): PersistedState {
         includeSailing: parsed.includeSailing ?? true,
         separatePost99: parsed.separatePost99 ?? false,
         hoursPerDay: parsed.hoursPerDay ?? 4,
+        tradeSpeed: parsed.tradeSpeed ?? 'instant',
         skills: mergedSkills,
       };
     }
@@ -63,8 +87,20 @@ function loadInitialState(): PersistedState {
     includeSailing: true,
     separatePost99: false,
     hoursPerDay: 4,
+    tradeSpeed: 'instant',
     skills: defaults,
   };
+}
+
+function loadSavedProfiles(): RateProfile[] {
+  try {
+    const raw = localStorage.getItem(PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RateProfile[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 function SkillIcon({ skill }: { skill: SkillDefinition }) {
@@ -152,6 +188,13 @@ function formatDaysEstimate(hours: number, hoursPerDay: number): string {
 
 export default function TtmPage() {
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [profiles, setProfiles] = useState<RateProfile[]>(loadSavedProfiles);
+  const [activeProfileId, setActiveProfileId] = useState<string>('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [quotes, setQuotes] = useState<SkillingQuotes | null>(null);
+  const [quotesLoading, setQuotesLoading] = useState(false);
+
   const [sortKey, setSortKey] = useState<SortKey>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [hideMaxed, setHideMaxed] = useState(false);
@@ -171,6 +214,70 @@ export default function TtmPage() {
       // ignore storage quota errors
     }
   }, [state]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [profiles]);
+
+  const skillingOptionsBySkill = useMemo(() => {
+    const map = {} as Record<SkillId, SkillingMethodOption[]>;
+    for (const s of SKILLS) {
+      map[s.id] = getSkillingMethodOptions(s.id, quotes, state.tradeSpeed);
+    }
+    return map;
+  }, [quotes, state.tradeSpeed]);
+
+  const syncSkillingGpPerXp = (
+    nextQuotes: SkillingQuotes | null,
+    tradeSpeed: 'instant' | 'slow',
+  ) => {
+    setState((prev) => {
+      let changed = false;
+      const nextSkills = { ...prev.skills };
+      for (const s of SKILLS) {
+        const opts = getSkillingMethodOptions(s.id, nextQuotes, tradeSpeed);
+        if (opts.length === 0) continue;
+        const cur = prev.skills[s.id];
+        const maxMatch = opts.find((o) => o.id === cur.maxRate.methodId);
+        const postMatch = opts.find((o) => o.id === cur.post99Rate.methodId);
+        if (maxMatch || postMatch) {
+          changed = true;
+          nextSkills[s.id] = {
+            ...cur,
+            maxRate: maxMatch ? { ...cur.maxRate, gpPerXp: maxMatch.gpPerXp } : cur.maxRate,
+            post99Rate: postMatch ? { ...cur.post99Rate, gpPerXp: postMatch.gpPerXp } : cur.post99Rate,
+          };
+        }
+      }
+      return changed ? { ...prev, skills: nextSkills } : prev;
+    });
+  };
+
+  const refreshWikiPrices = async (announce = true) => {
+    setQuotesLoading(true);
+    try {
+      const res = await fetchSkillingQuotes();
+      setQuotes(res.quotes);
+      syncSkillingGpPerXp(res.quotes, state.tradeSpeed);
+      if (announce) {
+        setBanner({
+          type: 'success',
+          text: `Wiki GP/XP updated${res.fetchedAt ? ` (${new Date(res.fetchedAt).toLocaleTimeString()})` : ''}.`,
+        });
+      }
+    } finally {
+      setQuotesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshWikiPrices(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const { rows, totals } = useMemo(
     () => calculateAllSkills(state.skills, state.includeSailing, state.separatePost99),
@@ -220,6 +327,7 @@ export default function TtmPage() {
     bracket: 'maxRate' | 'post99Rate',
     patch: Partial<SkillRateConfig>,
   ) => {
+    setActiveProfileId('');
     setState((prev) => ({
       ...prev,
       skills: {
@@ -249,7 +357,7 @@ export default function TtmPage() {
         }
         return { ...prev, skills: nextSkills };
       });
-      setBanner({ type: 'success', text: `Hiscores loaded for "${state.rsn.trim()}" (${state.mode}).` });
+      setBanner({ type: 'success', text: `Hiscores loaded for "${state.rsn.trim()}".` });
     } catch (err) {
       setBanner({
         type: 'error',
@@ -260,8 +368,72 @@ export default function TtmPage() {
     }
   };
 
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = profileNameDraft.trim();
+    if (!name) return;
+    const rates = {} as RateProfile['rates'];
+    for (const s of SKILLS) {
+      rates[s.id] = {
+        maxRate: { ...state.skills[s.id].maxRate },
+        post99Rate: { ...state.skills[s.id].post99Rate },
+      };
+    }
+    const existing = profiles.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    const id = existing?.id ?? `prof-${Date.now()}`;
+    const nextProfile: RateProfile = {
+      id,
+      name,
+      includeSailing: state.includeSailing,
+      separatePost99: state.separatePost99,
+      rates,
+    };
+    setProfiles((prev) =>
+      existing ? prev.map((p) => (p.id === id ? nextProfile : p)) : [...prev, nextProfile],
+    );
+    setActiveProfileId(id);
+    setSavingProfile(false);
+    setProfileNameDraft('');
+    setBanner({ type: 'success', text: `Rate profile "${name}" saved.` });
+  };
+
+  const handleSelectProfile = (id: string) => {
+    setActiveProfileId(id);
+    if (!id) return;
+    const found = profiles.find((p) => p.id === id);
+    if (!found) return;
+    setState((prev) => {
+      const nextSkills = { ...prev.skills };
+      for (const s of SKILLS) {
+        if (found.rates[s.id]) {
+          nextSkills[s.id] = {
+            ...nextSkills[s.id],
+            maxRate: { ...found.rates[s.id].maxRate },
+            post99Rate: { ...found.rates[s.id].post99Rate },
+          };
+        }
+      }
+      return {
+        ...prev,
+        includeSailing: found.includeSailing,
+        separatePost99: found.separatePost99,
+        skills: nextSkills,
+      };
+    });
+    setBanner({ type: 'success', text: `Loaded rate profile "${found.name}".` });
+  };
+
+  const handleDeleteProfile = () => {
+    if (!activeProfileId) return;
+    const found = profiles.find((p) => p.id === activeProfileId);
+    setProfiles((prev) => prev.filter((p) => p.id !== activeProfileId));
+    setActiveProfileId('');
+    if (found) setBanner({ type: 'success', text: `Deleted profile "${found.name}".` });
+  };
+
   const handleResetRates = () => {
     const defaults = createDefaultSkillStates();
+    setActiveProfileId('');
     setState((prev) => {
       const next = { ...prev.skills };
       for (const s of SKILLS) {
@@ -282,39 +454,66 @@ export default function TtmPage() {
     setBanner({ type: 'success', text: 'XP reset to level 3.' });
   };
 
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const handleExportRates = () => {
+    const rates = {} as RateProfile['rates'];
+    for (const s of SKILLS) {
+      rates[s.id] = {
+        maxRate: state.skills[s.id].maxRate,
+        post99Rate: state.skills[s.id].post99Rate,
+      };
+    }
+    const payload = {
+      type: 'osrs-ttm-rates',
+      version: 1,
+      includeSailing: state.includeSailing,
+      separatePost99: state.separatePost99,
+      rates,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `osrs-ttm-${state.rsn.trim() || 'custom'}.json`;
+    a.download = `osrs-ttm-rates.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportRates = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as Partial<PersistedState>;
-        if (!parsed.skills) throw new Error('Invalid file.');
-        const defaults = createDefaultSkillStates();
-        const merged = { ...defaults };
-        for (const s of SKILLS) if (parsed.skills[s.id]) merged[s.id] = parsed.skills[s.id];
-        setState((prev) => ({
-          ...prev,
-          rsn: parsed.rsn ?? prev.rsn,
-          mode: parsed.mode ?? prev.mode,
-          includeSailing: parsed.includeSailing ?? prev.includeSailing,
-          separatePost99: parsed.separatePost99 ?? prev.separatePost99,
-          hoursPerDay: parsed.hoursPerDay ?? prev.hoursPerDay,
-          skills: merged,
-        }));
-        setBanner({ type: 'success', text: 'Config imported.' });
+        const parsed = JSON.parse(String(reader.result)) as {
+          rates?: Record<SkillId, { maxRate: SkillRateConfig; post99Rate: SkillRateConfig }>;
+          skills?: Record<SkillId, SkillUserState>;
+          includeSailing?: boolean;
+          separatePost99?: boolean;
+        };
+        const source = parsed.rates ?? parsed.skills;
+        if (!source) throw new Error('Invalid rates file.');
+        setActiveProfileId('');
+        setState((prev) => {
+          const nextSkills = { ...prev.skills };
+          for (const s of SKILLS) {
+            if (source[s.id]) {
+              nextSkills[s.id] = {
+                ...nextSkills[s.id],
+                maxRate: source[s.id].maxRate ?? nextSkills[s.id].maxRate,
+                post99Rate: source[s.id].post99Rate ?? nextSkills[s.id].post99Rate,
+              };
+            }
+          }
+          return {
+            ...prev,
+            includeSailing: parsed.includeSailing ?? prev.includeSailing,
+            separatePost99: parsed.separatePost99 ?? prev.separatePost99,
+            skills: nextSkills,
+          };
+        });
+        setBanner({ type: 'success', text: 'XP rates imported (your current XP was kept).' });
       } catch {
-        setBanner({ type: 'error', text: 'Failed to import JSON.' });
+        setBanner({ type: 'error', text: 'Failed to import rates JSON.' });
       }
     };
     reader.readAsText(file);
@@ -346,6 +545,8 @@ export default function TtmPage() {
 
   const renderMethodSelect = (row: SkillCalculation, bracket: 'maxRate' | 'post99Rate', tag?: string) => {
     const rate = bracket === 'maxRate' ? row.maxRate : row.post99Rate;
+    const skillingOpts = skillingOptionsBySkill[row.skill.id] ?? [];
+
     return (
       <div className="ttm-rate-row">
         {tag && <span className="ttm-tag">{tag}</span>}
@@ -358,7 +559,9 @@ export default function TtmPage() {
               updateRate(row.skill.id, bracket, { methodId: 'custom' });
               return;
             }
-            const preset = row.skill.methods.find((m) => m.id === val);
+            const preset =
+              row.skill.methods.find((m) => m.id === val) ??
+              skillingOpts.find((m) => m.id === val);
             if (preset) {
               updateRate(row.skill.id, bracket, {
                 methodId: preset.id,
@@ -369,11 +572,22 @@ export default function TtmPage() {
             }
           }}
         >
-          {row.skill.methods.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
+          <optgroup label="Temple & Presets">
+            {row.skill.methods.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </optgroup>
+          {skillingOpts.length > 0 && (
+            <optgroup label="Skilling Methods (Auto GP/XP)">
+              {skillingOpts.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.gpPerXp >= 0 ? `+${m.gpPerXp}` : m.gpPerXp} gp/xp)
+                </option>
+              ))}
+            </optgroup>
+          )}
           <option value="custom">Custom</option>
         </select>
       </div>
@@ -385,7 +599,7 @@ export default function TtmPage() {
       <header className="ttm-topbar">
         <div className="ttm-title">
           <h1>Time to Max &amp; 200M All</h1>
-          <p>TempleOSRS EHP defaults · Customizable XP/hr, methods &amp; GP/XP cost/profit</p>
+          <p>TempleOSRS EHP defaults · Skilling Methods live GP/XP · Custom XP/hr profiles</p>
         </div>
 
         <form className="ttm-controls" onSubmit={handleFetchHiscores}>
@@ -415,19 +629,15 @@ export default function TtmPage() {
               {loadingHiscores ? 'Loading...' : 'Lookup'}
             </button>
           </div>
-          <button type="button" className="ttm-btn" onClick={handleExport}>
-            Export
+          <button
+            type="button"
+            className="ttm-btn"
+            disabled={quotesLoading}
+            onClick={() => void refreshWikiPrices(true)}
+            title="Update Wiki prices and recalculate GP/XP for Skilling Methods"
+          >
+            {quotesLoading ? 'Updating...' : 'Update Wiki GP/XP'}
           </button>
-          <button type="button" className="ttm-btn" onClick={() => fileInputRef.current?.click()}>
-            Import
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json"
-            style={{ display: 'none' }}
-            onChange={handleImport}
-          />
         </form>
       </header>
 
@@ -501,6 +711,104 @@ export default function TtmPage() {
             <span className="ttm-red">Cost: {formatGp(totals.costGpTo200m, false)}</span>
             <span className="ttm-green">Profit: {formatGp(totals.profitGpTo200m)}</span>
           </div>
+        </div>
+      </div>
+
+      <div className="ttm-profile-bar">
+        <div className="ttm-profile-group">
+          <span className="ttm-muted">Saved Rates:</span>
+          <select
+            className="ttm-profile-select"
+            value={activeProfileId}
+            onChange={(e) => handleSelectProfile(e.target.value)}
+            aria-label="Rate profile"
+          >
+            <option value="">Custom / Active</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          {!savingProfile ? (
+            <button
+              type="button"
+              className="ttm-btn ttm-btn-sm"
+              onClick={() => setSavingProfile(true)}
+            >
+              Save Rates
+            </button>
+          ) : (
+            <form onSubmit={handleSaveProfile} style={{ display: 'inline-flex', gap: 5 }}>
+              <input
+                type="text"
+                className="ttm-profile-input"
+                placeholder="Profile name..."
+                value={profileNameDraft}
+                autoFocus
+                onChange={(e) => setProfileNameDraft(e.target.value)}
+              />
+              <button type="submit" className="ttm-btn ttm-btn-sm ttm-btn-primary">
+                Save
+              </button>
+              <button
+                type="button"
+                className="ttm-btn ttm-btn-sm"
+                onClick={() => setSavingProfile(false)}
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+
+          {activeProfileId && (
+            <button type="button" className="ttm-btn ttm-btn-sm" onClick={handleDeleteProfile}>
+              Delete
+            </button>
+          )}
+        </div>
+
+        <div className="ttm-profile-group">
+          <span className="ttm-muted">Wiki Trade:</span>
+          <button
+            type="button"
+            className={`ttm-btn ttm-btn-sm ${state.tradeSpeed === 'instant' ? 'ttm-btn-active' : ''}`}
+            onClick={() => {
+              setState((p) => ({ ...p, tradeSpeed: 'instant' }));
+              syncSkillingGpPerXp(quotes, 'instant');
+            }}
+          >
+            Instant
+          </button>
+          <button
+            type="button"
+            className={`ttm-btn ttm-btn-sm ${state.tradeSpeed === 'slow' ? 'ttm-btn-active' : ''}`}
+            onClick={() => {
+              setState((p) => ({ ...p, tradeSpeed: 'slow' }));
+              syncSkillingGpPerXp(quotes, 'slow');
+            }}
+          >
+            Slow
+          </button>
+
+          <button type="button" className="ttm-btn ttm-btn-sm" onClick={handleExportRates}>
+            Export Rates
+          </button>
+          <button
+            type="button"
+            className="ttm-btn ttm-btn-sm"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Import Rates
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            style={{ display: 'none' }}
+            onChange={handleImportRates}
+          />
         </div>
       </div>
 

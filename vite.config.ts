@@ -16,7 +16,7 @@ const skillingProxy = `${base.replace(/\/$/, '')}/skilling-api/`;
 const hiscoresProxy = `${base.replace(/\/$/, '')}/hiscores-api/`;
 const apiOrigin = 'https://osrs-skilling-methods.profoundbadge64.chatgpt.site';
 const policy = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "worker-src 'self'",
-  "img-src 'self' data: https://oldschool.runescape.wiki", `connect-src 'self' ${apiOrigin} https://api.allorigins.win`, "base-uri 'none'", "form-action 'none'"].join('; ');
+  "img-src 'self' data: https://oldschool.runescape.wiki", `connect-src 'self' ${apiOrigin} https://api.wiseoldman.net`, "base-uri 'none'", "form-action 'none'"].join('; ');
 
 export default defineConfig({
   plugins: [react(), {

@@ -529,3 +529,46 @@
   height: 100%;
   border-radius: 999px;
 }
+
+.ttm-profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 7px 12px;
+  margin-bottom: 12px;
+  font-size: 0.78rem;
+}
+
+.ttm-profile-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.ttm-profile-select {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  min-width: 170px;
+  outline: none;
+}
+
+.ttm-profile-input {
+  background: var(--bg);
+  border: 1px solid var(--ttm-gold);
+  border-radius: 5px;
+  color: var(--text);
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  width: 150px;
+  outline: none;
+}
