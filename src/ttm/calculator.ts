@@ -10,6 +10,10 @@ export interface TotalsSummary {
   totalRemainingTo200mXp: number;
   totalHoursToMax: number;
   totalHoursTo200m: number;
+  totalEhpToMax: number;
+  totalEhpTo200m: number;
+  ehpPerHourMax: number;
+  ehpPerHour200m: number;
   netGpToMax: number;
   costGpToMax: number;
   profitGpToMax: number;
@@ -123,6 +127,8 @@ export function calculateAllSkills(
   let totalRemainingTo200mXp = 0;
   let totalHoursToMax = 0;
   let totalHoursTo200m = 0;
+  let totalEhpToMax = 0;
+  let totalEhpTo200m = 0;
   let netGpToMax = 0;
   let costGpToMax = 0;
   let profitGpToMax = 0;
@@ -139,6 +145,14 @@ export function calculateAllSkills(
     totalRemainingTo200mXp += r.remainingTo200mXp;
     totalHoursToMax += r.hoursToMax;
     totalHoursTo200m += r.hoursTo200m;
+
+    const templeMethod = r.skill.methods[0];
+    if (templeMethod && !templeMethod.zeroTime && templeMethod.xpPerHour > 0) {
+      const effMaxXp = Math.max(0, r.remainingToMaxXp - (r.bonusXpToMax ?? 0));
+      const eff200mXp = Math.max(0, r.remainingTo200mXp - (r.bonusXpTo200m ?? 0));
+      totalEhpToMax += effMaxXp / templeMethod.xpPerHour;
+      totalEhpTo200m += eff200mXp / templeMethod.xpPerHour;
+    }
 
     netGpToMax += r.gpToMax;
     if (r.gpToMax < 0) costGpToMax += r.gpToMax;
@@ -164,6 +178,10 @@ export function calculateAllSkills(
       totalRemainingTo200mXp,
       totalHoursToMax,
       totalHoursTo200m,
+      totalEhpToMax,
+      totalEhpTo200m,
+      ehpPerHourMax: totalHoursToMax > 0 ? totalEhpToMax / totalHoursToMax : 0,
+      ehpPerHour200m: totalHoursTo200m > 0 ? totalEhpTo200m / totalHoursTo200m : 0,
       netGpToMax,
       costGpToMax,
       profitGpToMax,

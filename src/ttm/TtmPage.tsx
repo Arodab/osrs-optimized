@@ -666,6 +666,10 @@ export default function TtmPage() {
             <span>Left: {formatCompactXp(totals.totalRemainingToMaxXp)} XP</span>
             <span>{formatDaysEstimate(totals.totalHoursToMax, state.hoursPerDay)}</span>
           </div>
+          <div className="ttm-kpi-sub">
+            <span>EHP: <strong className="mono">{formatHours(totals.totalEhpToMax)}</strong></span>
+            <span className="ttm-gold mono">{totals.ehpPerHourMax.toFixed(2)} EHP/hr</span>
+          </div>
         </div>
 
         <div className="ttm-kpi-card">
@@ -682,6 +686,10 @@ export default function TtmPage() {
           <div className="ttm-kpi-sub">
             <span>Left: {formatCompactXp(totals.totalRemainingTo200mXp)} XP</span>
             <span>{formatDaysEstimate(totals.totalHoursTo200m, state.hoursPerDay)}</span>
+          </div>
+          <div className="ttm-kpi-sub">
+            <span>EHP: <strong className="mono">{formatHours(totals.totalEhpTo200m)}</strong></span>
+            <span className="ttm-cyan mono">{totals.ehpPerHour200m.toFixed(2)} EHP/hr</span>
           </div>
         </div>
 
