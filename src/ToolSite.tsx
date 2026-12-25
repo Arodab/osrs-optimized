@@ -3,11 +3,13 @@ import type { CombatPage } from './App';
 
 const CombatTools = lazy(() => import('./App'));
 const SkillingPage = lazy(() => import('./skilling/SkillingPage'));
+const TtmPage = lazy(() => import('./ttm/TtmPage'));
 
 const tools = {
   specscape: { name: 'SpecScape', icon: '⚔' },
   speedrun: { name: 'Speedrun', icon: '◷' },
   skilling: { name: 'Skilling Methods', icon: '✦' },
+  ttm: { name: 'Time to Max', icon: '⏱' },
 };
 type ToolPage = keyof typeof tools;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -22,7 +24,7 @@ export default function ToolSite() {
   const [page, setPage] = useState(pageFromLocation);
   const [combatPage, setCombatPage] = useState<CombatPage | null>(() => {
     const initial = pageFromLocation();
-    return initial === 'skilling' ? null : initial;
+    return initial === 'specscape' || initial === 'speedrun' ? initial : null;
   });
   const [navCollapsed, setNavCollapsed] = useState(false);
 
@@ -32,14 +34,14 @@ export default function ToolSite() {
     const onPopState = () => {
       const next = pageFromLocation();
       setPage(next);
-      if (next !== 'skilling') setCombatPage(next);
+      if (next === 'specscape' || next === 'speedrun') setCombatPage(next);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
-    if (page !== 'skilling') document.title = `${tools[page].name} · OSRS Optimized`;
+    if (page !== 'skilling' && page !== 'ttm') document.title = `${tools[page].name} · OSRS Optimized`;
   }, [page]);
 
   function navigate(event: MouseEvent<HTMLAnchorElement>, next: ToolPage) {
@@ -49,7 +51,7 @@ export default function ToolSite() {
     if (location.pathname === path) return;
     history.pushState(null, '', path);
     setPage(next);
-    if (next !== 'skilling') setCombatPage(next);
+    if (next === 'specscape' || next === 'speedrun') setCombatPage(next);
     window.scrollTo(0, 0);
   }
 
@@ -72,11 +74,14 @@ export default function ToolSite() {
         </nav>
         <div className="sidebar-footer"><span className="page-nav-icon">OSRS</span><span className="page-nav-label">Tools</span></div>
       </aside>
-      {combatPage && <Suspense fallback={page === 'skilling' ? null : <div className="app">Loading game data…</div>}>
-        <CombatTools activePage={combatPage} hidden={page === 'skilling'} />
+      {combatPage && <Suspense fallback={page === 'skilling' || page === 'ttm' ? null : <div className="app">Loading game data…</div>}>
+        <CombatTools activePage={combatPage} hidden={page === 'skilling' || page === 'ttm'} />
       </Suspense>}
       {page === 'skilling' && <Suspense fallback={<div className="app">Loading Skilling Methods…</div>}>
         <SkillingPage />
+      </Suspense>}
+      {page === 'ttm' && <Suspense fallback={<div className="app">Loading Time to Max…</div>}>
+        <TtmPage />
       </Suspense>}
     </div>
   );

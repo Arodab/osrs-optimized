@@ -54,6 +54,8 @@ jobs:
           cp dist/index.html dist/404.html
           mkdir -p dist/skilling
           cp dist/index.html dist/skilling/index.html
+          mkdir -p dist/ttm
+          cp dist/index.html dist/ttm/index.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

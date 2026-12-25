@@ -13,9 +13,10 @@ import react from '@vitejs/plugin-react';
  */
 const base = process.env.BASE ?? '/osrs-optimized/';
 const skillingProxy = `${base.replace(/\/$/, '')}/skilling-api/`;
+const hiscoresProxy = `${base.replace(/\/$/, '')}/hiscores-api/`;
 const apiOrigin = 'https://osrs-skilling-methods.profoundbadge64.chatgpt.site';
 const policy = ["default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "worker-src 'self'",
-  "img-src 'self' data: https://oldschool.runescape.wiki", `connect-src 'self' ${apiOrigin}`, "base-uri 'none'", "form-action 'none'"].join('; ');
+  "img-src 'self' data: https://oldschool.runescape.wiki", `connect-src 'self' ${apiOrigin} https://api.allorigins.win`, "base-uri 'none'", "form-action 'none'"].join('; ');
 
 export default defineConfig({
   plugins: [react(), {
@@ -30,6 +31,11 @@ export default defineConfig({
         target: apiOrigin,
         changeOrigin: true,
         rewrite: (path) => `/api/${path.slice(skillingProxy.length)}`,
+      },
+      [hiscoresProxy]: {
+        target: 'https://secure.runescape.com',
+        changeOrigin: true,
+        rewrite: (path) => `/${path.slice(hiscoresProxy.length)}`,
       },
     },
   },
